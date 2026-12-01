@@ -7,6 +7,8 @@ import Foundation
 @main
 struct DownloadProtocolChecks {
     static func main() async throws {
+        try checkDecryptedExport()
+
         for (older, newer) in [("1.9", "1.10"), ("1.2.2.99", "1.2.2.113"), ("2.0", "10.0"), ("0.9.7", "0.10"), ("1.0.1", "1.0.1000000000000000000000000")] {
             precondition(DownloadVersion.compare(older, newer) == .orderedAscending)
             precondition(DownloadVersion.compare(newer, older) == .orderedDescending)
@@ -214,5 +216,29 @@ struct DownloadProtocolChecks {
         let error = NSError(domain: secret, code: 403, userInfo: [NSLocalizedDescriptionKey: secret, NSURLErrorKey: secret])
         precondition(!StoreDiagnostics.errorSummary(error).contains(secret))
         print("Download protocol regression checks passed.")
+    }
+
+    private static func checkDecryptedExport() throws {
+        let manager = FileManager.default
+        let folder = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try manager.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? manager.removeItem(at: folder) }
+
+        let original = folder.appendingPathComponent("Decrypted.ipa")
+        let bytes = Data("synthetic IPA".utf8)
+        try bytes.write(to: original)
+        let export = try UnfairPlayExport.namedLink(for: original, bundleID: "com.bundle.id", version: "1.2.3", stripped: false)
+        let repeatExport = try UnfairPlayExport.namedLink(for: original, bundleID: "com.bundle.id", version: "1.2.3", stripped: false)
+        precondition(export.lastPathComponent == "decrypted-com.bundle.id-v1.2.3.ipa" && export == repeatExport)
+        let originalAttributes = try manager.attributesOfItem(atPath: original.path)
+        let exportAttributes = try manager.attributesOfItem(atPath: export.path)
+        let originalNumber = originalAttributes[.systemFileNumber] as? NSNumber
+        precondition(originalNumber != nil && originalNumber == exportAttributes[.systemFileNumber] as? NSNumber)
+        let exportedBytes = try Data(contentsOf: export)
+        precondition(exportedBytes == bytes && manager.fileExists(atPath: original.path))
+
+        let redacted = try UnfairPlayExport.namedLink(for: original, bundleID: "com.bundle.id", version: "1.2/3", stripped: true)
+        precondition(redacted.lastPathComponent == "decrypted-redacted-com.bundle.id-v1.2-3.ipa")
+        precondition(redacted.deletingLastPathComponent() == export.deletingLastPathComponent())
     }
 }

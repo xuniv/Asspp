@@ -20,6 +20,18 @@ struct UnfairPlayArtifact: Identifiable {
     var stripped: Bool { record.stripped }
     var report: UnfairPlayReport { record.report }
     var createdAt: Date { record.createdAt }
+
+    func exportURL() async throws -> URL {
+        guard operation == .decrypt else { return url }
+        let source = url
+        let bundleID = package.software.bundleID
+        let fallbackVersion = package.software.version
+        let stripped = self.stripped
+        return try await Task.detached(priority: .userInitiated) {
+            let version = (try? StorePackageValidator.marketingVersion(at: source)) ?? fallbackVersion
+            return try UnfairPlayExport.namedLink(for: source, bundleID: bundleID, version: version, stripped: stripped)
+        }.value
+    }
 }
 
 @MainActor

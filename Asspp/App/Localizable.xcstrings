@@ -5379,6 +5379,22 @@
           }
         }
       }
+    },
+    "Could not prepare the IPA for export." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not prepare the IPA for export."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法准备要导出的 IPA。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

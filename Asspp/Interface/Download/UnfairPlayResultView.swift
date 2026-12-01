@@ -10,6 +10,8 @@ struct UnfairPlayResultView: View {
     let artifact: UnfairPlayArtifact
     @State private var store = UnfairPlayArtifactStore.shared
     @State private var error: String?
+    @State private var exportURL: URL?
+    @State private var exportFailed = false
     #if os(iOS)
         @State private var exporting = false
     #endif
@@ -24,13 +26,20 @@ struct UnfairPlayResultView: View {
                 UnfairPlayReportView(report: artifact.report, operation: artifact.operation)
             }
             Section {
-                IPAShareRow(url: artifact.url)
-                #if os(iOS)
-                    Button("Save to Files") { exporting = true }
-                    FeatherOpenButton(url: artifact.url) {
-                        error = String(localized: "No installed app can open this IPA. Install Feather or use Save to Files.")
-                    }
-                #endif
+                if let exportURL {
+                    IPAShareRow(url: exportURL)
+                    #if os(iOS)
+                        Button("Save to Files") { exporting = true }
+                        FeatherOpenButton(url: exportURL) {
+                            error = String(localized: "No installed app can open this IPA. Install Feather or use Save to Files.")
+                        }
+                    #endif
+                } else if exportFailed {
+                    Text("Could not prepare the IPA for export.").foregroundStyle(.red)
+                    Button("Retry") { Task { await prepareExport() } }
+                } else {
+                    ProgressView()
+                }
             } header: {
                 Text("Control")
             } footer: {
@@ -58,9 +67,22 @@ struct UnfairPlayResultView: View {
         }
         .formStyle(.grouped)
         .navigationTitle(artifact.title)
+        .task(id: artifact.id) { await prepareExport() }
         #if os(iOS)
-            .sheet(isPresented: $exporting) { IPAFileExporter(url: artifact.url) }
+            .sheet(isPresented: $exporting) {
+                if let exportURL { IPAFileExporter(url: exportURL) }
+            }
         #endif
+    }
+
+    private func prepareExport() async {
+        exportFailed = false
+        do {
+            let url = try await artifact.exportURL()
+            if !Task.isCancelled { exportURL = url }
+        } catch {
+            if !Task.isCancelled { exportFailed = true }
+        }
     }
 }
 
