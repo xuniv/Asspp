@@ -89,8 +89,29 @@ PY
 device="$(cat "$work/device")"
 echo "Booting $device_type with $runtime"
 python3 - "$device" "$app" <<'PY' > "$work/container"
-import pathlib,re,subprocess,sys
+import pathlib,plistlib,re,subprocess,sys,time,uuid
 device,app=sys.argv[1:]
+bundle='example.asspp.runtime-check'
+
+def installed_container():
+    # Only inspect this run's freshly created simulator. An install can finish
+    # while CoreSimulator is still too busy to answer get_app_container.
+    devices=pathlib.Path.home()/'Library/Developer/CoreSimulator/Devices'
+    applications=devices/str(uuid.UUID(device)).upper()/'data/Containers/Data/Application'
+    candidates=[]
+    for metadata in applications.glob('*/.com.apple.mobile_container_manager.metadata.plist'):
+        if metadata.is_symlink() or metadata.parent.is_symlink():
+            continue
+        try:
+            value=plistlib.loads(metadata.read_bytes())
+        except (OSError,ValueError,plistlib.InvalidFileException):
+            continue
+        if isinstance(value,dict) and value.get('MCMMetadataIdentifier')==bundle:
+            candidates.append(metadata.parent)
+    if len(candidates)==1:
+        return str(candidates[0])
+    return None
+
 class ReadinessFailure(Exception):
     def __init__(self,code,shutdown405=False):
         super().__init__(code)
@@ -111,11 +132,21 @@ try:
         try:
             # This UUID was freshly created; do not overload CoreSimulator
             # with extra state-list queries between the successful commands.
+            boot_started=time.monotonic()
             command('boot',['boot',device],240)
             # Never use -b: all boots must stay within this owned-device budget.
-            command('bootstatus',['bootstatus',device],240)
+            command('bootstatus',['bootstatus',device],max(240,480-(time.monotonic()-boot_started)))
             command('install',['install',device,app],300)
-            container=command('container',['get_app_container',device,'example.asspp.runtime-check','data'],120)
+            container=installed_container()
+            if not container:
+                try:
+                    container=command('container',['get_app_container',device,bundle,'data'],120)
+                except ReadinessFailure as error:
+                    if str(error)!='simulator-container-timeout':
+                        raise
+                    container=installed_container()
+                    if not container:
+                        raise
             if not pathlib.Path(container).is_absolute():
                 raise ReadinessFailure('simulator-container-invalid')
             print(container)
