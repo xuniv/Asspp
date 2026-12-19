@@ -7,6 +7,7 @@ func checkPairingFile(in root: URL) throws {
     let original = Data([1, 2, 3])
     precondition(!store.exists)
     try original.write(to: source)
+    _ = try source.resourceValues(forKeys: [.fileSizeKey])
     try store.replace(from: source) { precondition($0 == original) }
     try FileManager.default.removeItem(at: source)
     let relaunched = PairingFile(directory: directory)
@@ -37,10 +38,18 @@ func checkPairingFile(in root: URL) throws {
     }
     let retained = try store.load()
     precondition(retained == original)
-    try Data([5]).write(to: source)
+    // Reuse the same picker URL, including any cached resource values.
+    try Data([5]).write(to: source, options: .atomic)
     try store.replace(from: source) { precondition($0 == Data([5])) }
     let replaced = try relaunched.load()
     precondition(replaced == Data([5]))
+    for size in [256 * 1024, 37, 1] {
+        let next = Data(repeating: 7, count: size)
+        try next.write(to: source, options: .atomic)
+        try store.replace(from: source) { precondition($0 == next) }
+        let snapshot = try relaunched.load()
+        precondition(snapshot == next)
+    }
     try relaunched.remove()
     try relaunched.remove()
     precondition(!store.exists && FileManager.default.fileExists(atPath: source.path))

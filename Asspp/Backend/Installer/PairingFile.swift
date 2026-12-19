@@ -1,4 +1,9 @@
 import Foundation
+#if canImport(Darwin)
+    import Darwin
+#else
+    import Glibc
+#endif
 
 /// The original remote pairing plist lives outside the document sharing container.
 /// Read it again for each device session, including after an app restart.
@@ -16,12 +21,25 @@ struct PairingFile: Sendable {
 
     private func read(_ url: URL) throws -> Data {
         do {
-            let values = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
-            guard values.isRegularFile == true, values.isSymbolicLink != true,
-                  let size = values.fileSize, (1 ... Self.limit).contains(size) else { throw IPAUpdateError.invalidPairing }
-            let input = try FileHandle(forReadingFrom: url)
+            // URL resource values may still describe the previous file after
+            // replacement. Check the open descriptor and read those same bytes.
+            guard url.isFileURL else { throw IPAUpdateError.invalidPairing }
+            let descriptor = open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+            guard descriptor >= 0 else { throw IPAUpdateError.invalidPairing }
+            let input = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
             defer { try? input.close() }
-            guard let data = try input.read(upToCount: Self.limit + 1), data.count == size else { throw IPAUpdateError.invalidPairing }
+            var info = stat()
+            guard fstat(descriptor, &info) == 0, info.st_mode & mode_t(S_IFMT) == mode_t(S_IFREG),
+                  info.st_size > 0, info.st_size <= Self.limit else { throw IPAUpdateError.invalidPairing }
+            let size = Int(info.st_size)
+            var data = Data(capacity: size)
+            while data.count < size {
+                guard let chunk = try input.read(upToCount: size - data.count), !chunk.isEmpty else {
+                    throw IPAUpdateError.invalidPairing
+                }
+                data.append(chunk)
+            }
+            guard (try input.read(upToCount: 1))?.isEmpty != false else { throw IPAUpdateError.invalidPairing }
             return data
         } catch {
             throw IPAUpdateError.invalidPairing
