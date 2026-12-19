@@ -34,23 +34,30 @@ let bundleIdentifier = Bundle.main.bundleIdentifier!
 logger.info("Asspp \(bundleIdentifier) \(version) starting up...")
 logger.info("Platform: \(ProcessInfo.processInfo.operatingSystemVersionString)")
 
-private let availableDirectories = FileManager
-    .default
-    .urls(for: .documentDirectory, in: .userDomainMask)
-let documentsDirectory = availableDirectories[0]
-    .appendingPathComponent("Asspp")
+#if os(iOS)
+    let libraryDirectory = SharedIPAs.storage.library
+    do {
+        try SharedIPAs.storage.prepareLibrary()
+    } catch {
+        // Do not initialize the download store against an empty replacement.
+        LibraryRecoveryApp.main()
+        exit(EXIT_FAILURE)
+    }
+#else
+    let libraryDirectory = URL.documentsDirectory.appendingPathComponent("Asspp")
+#endif
 let temporaryDirectory = URL(fileURLWithPath: NSTemporaryDirectory())
     .appendingPathComponent(bundleIdentifier)
 
 // The directories must exist before module-scope singletons touch them, so
 // these stay on the launch path.
-try? FileManager.default.createDirectory(at: documentsDirectory, withIntermediateDirectories: true)
+try? FileManager.default.createDirectory(at: libraryDirectory, withIntermediateDirectories: true)
 try? FileManager.default.createDirectory(at: temporaryDirectory, withIntermediateDirectories: true)
 
 // Pruning empty leftover directories and warming up hostName are not needed
 // before the first frame; keep the recursive scans off the launch path.
 Task.detached(priority: .background) {
-    for base in [documentsDirectory, temporaryDirectory] {
+    for base in [libraryDirectory, temporaryDirectory] {
         let enumerator = FileManager.default.enumerator(atPath: base.path)
         while let file = enumerator?.nextObject() as? String {
             let path = base.appendingPathComponent(file)
@@ -70,8 +77,10 @@ DiggerManager.shared.startDownloadImmediately = true
 Task { @MainActor in
     _ = ImportedIPAStore.shared
     _ = UnfairPlayArtifactStore.shared
+    #if os(iOS)
+        SharedIPAs.shared.refresh()
+    #endif
 }
-
 
 App.main()
 
@@ -102,3 +111,17 @@ private struct App: SwiftUI.App {
         #endif
     }
 }
+
+#if os(iOS)
+    private struct LibraryRecoveryApp: SwiftUI.App {
+        var body: some Scene {
+            WindowGroup {
+                ContentUnavailableView {
+                    Label("Could Not Open Library", systemImage: "folder.badge.questionmark")
+                } description: {
+                    Text("Asspp could not move its library to private storage. Keep the existing files, check free space and reopen Asspp.")
+                }
+            }
+        }
+    }
+#endif

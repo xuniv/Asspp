@@ -43,6 +43,9 @@ final class ImportedIPAStore {
             // Evict only after the replacement file has passed validation.
             while items.reduce(Int64(size), { $0 + $1.size }) > maxBytes, let oldest = items.last { remove(oldest) }
             items.insert(Item(id: id, package: package, url: target, size: Int64(size), createdAt: Date()), at: 0)
+            #if os(iOS)
+                SharedIPAs.shared.refresh()
+            #endif
         } catch {
             try? FileManager.default.removeItem(at: target)
             throw error
@@ -52,6 +55,9 @@ final class ImportedIPAStore {
     func remove(_ item: Item) {
         try? FileManager.default.removeItem(at: item.url)
         items.removeAll { $0.id == item.id }
+        #if os(iOS)
+            SharedIPAs.shared.refresh()
+        #endif
     }
 
     func cleanup() {

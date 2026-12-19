@@ -1,19 +1,21 @@
 import Foundation
 
 enum IPAUpdateError: LocalizedError {
-    case invalidPairing, vpnUnavailable, connection, lookup, notInstalled, notNewer, staging, rejected, unconfirmed
+    case invalidPairing, pairingStorage, installationChanged, vpnUnavailable, connection, lookup, notInstalled, notNewer, staging, rejected, unconfirmed
 
     var errorDescription: String? {
         switch self {
         case .invalidPairing: String(localized: "Choose a valid remote pairing file for this device.")
+        case .pairingStorage: String(localized: "Could not save or remove the pairing file. Unlock this device and check available storage.")
+        case .installationChanged: String(localized: "The installed app changed during transfer. Check its version and try again.")
         case .vpnUnavailable: String(localized: "Connect LocalDevVPN with its default settings, then try again.")
         case .connection: String(localized: "Could not reach the paired device. Check LocalDevVPN and import a fresh pairing file for this device.")
         case .lookup: String(localized: "Could not check the installed version. Reconnect LocalDevVPN and try again.")
-        case .notInstalled: String(localized: "This app is not installed. Use Install via OTA for a new installation.")
+        case .notInstalled: String(localized: "This app is not installed. Choose Install via iDevice or Install via OTA to install it.")
         case .notNewer: String(localized: "The installed app is already at this version or newer. Choose a newer IPA.")
         case .staging: String(localized: "Could not transfer the IPA. Check free space and keep LocalDevVPN connected.")
-        case .rejected: String(localized: "iOS did not complete the update. Check the signature, original App Store license and device compatibility.")
-        case .unconfirmed: String(localized: "The update was submitted, but the installed build could not be confirmed. Check the app before retrying.")
+        case .rejected: String(localized: "iOS did not complete the installation. Check the signature, original App Store license and device compatibility.")
+        case .unconfirmed: String(localized: "The IPA was submitted, but the installed build could not be confirmed. Check the app before retrying.")
         }
     }
 }
@@ -24,7 +26,7 @@ protocol IPAUpdateDevice: AnyObject {
     func open(_ path: String) throws
     func write(_ data: Data) throws
     func close() throws
-    func upgrade(_ path: String, bundleID: String) throws
+    func submit(_ action: IPAUpdate.Action, path: String, bundleID: String) throws
     func removeStagingFile(_ path: String)
 }
 
@@ -42,8 +44,11 @@ enum IPAUpdate {
         }
     }
 
+    enum Intent: Sendable { case updateOnly, installOrUpdate }
+    enum Action: Sendable { case install, upgrade }
+
     enum Stage: Sendable, Equatable {
-        case connecting, checking, transferring(Int), upgrading, verifying, completed
+        case connecting, checking, transferring(Int), installing, upgrading, verifying, completed
     }
 
     static func productURL(id: Int64, country: String?) -> URL? {
@@ -57,16 +62,22 @@ enum IPAUpdate {
 
     static let chunkSize = 1024 * 1024
 
-    // The same connection is used for the upload and upgrade. Read a fresh
+    // Use the same connection for the upload and installation. Read a fresh
     // installation record afterwards, even when the service reports success.
     static func run(file: URL, metadata: InstallationProtocol.ImportedMetadata, device: IPAUpdateDevice,
-                    progress: (Stage) -> Void) throws {
+                    intent: Intent = .updateOnly, progress: (Stage) -> Void) throws {
         let target = Version(version: metadata.version, build: metadata.build)
         let bundleID = metadata.bundleID
         progress(.checking)
         try Task.checkCancellation()
-        guard let current = try device.installed(bundleID) else { throw IPAUpdateError.notInstalled }
-        guard target.isNewer(than: current) else { throw IPAUpdateError.notNewer }
+        let action: Action
+        if let current = try device.installed(bundleID) {
+            guard target.isNewer(than: current) else { throw IPAUpdateError.notNewer }
+            action = .upgrade
+        } else {
+            guard intent == .installOrUpdate else { throw IPAUpdateError.notInstalled }
+            action = .install
+        }
 
         let path = "PublicStaging/Asspp-\(UUID().uuidString).ipa"
         try Task.checkCancellation()
@@ -80,12 +91,18 @@ enum IPAUpdate {
         }
         try device.close()
         try Task.checkCancellation()
-        // Do not apply an older version if an automatic update raced a long copy.
-        guard let latest = try device.installed(bundleID) else { throw IPAUpdateError.notInstalled }
-        guard target.isNewer(than: latest) else { throw IPAUpdateError.notNewer }
+        // Never change the selected action if another install races the transfer.
+        let latest = try device.installed(bundleID)
+        switch action {
+        case .install:
+            guard latest == nil else { throw IPAUpdateError.installationChanged }
+        case .upgrade:
+            guard let latest else { throw IPAUpdateError.notInstalled }
+            guard target.isNewer(than: latest) else { throw IPAUpdateError.notNewer }
+        }
         try Task.checkCancellation()
-        progress(.upgrading)
-        try device.upgrade(path, bundleID: bundleID)
+        progress(action == .install ? .installing : .upgrading)
+        try device.submit(action, path: path, bundleID: bundleID)
         progress(.verifying)
         guard let result = try? device.installed(bundleID), result.build == target.build,
               target.version == nil || result.version == target.version else { throw IPAUpdateError.unconfirmed }

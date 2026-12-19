@@ -27,22 +27,12 @@
             return record
         }
 
-        static func readPairing(_ file: URL) throws -> Data {
-            let scoped = file.startAccessingSecurityScopedResource()
-            defer { if scoped { file.stopAccessingSecurityScopedResource() } }
-            let limit = 256 * 1024
-            let values = try file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
-            guard values.isRegularFile == true, values.isSymbolicLink != true,
-                  let length = values.fileSize, (1 ... limit).contains(length) else { throw IPAUpdateError.invalidPairing }
-            let input = try FileHandle(forReadingFrom: file)
-            defer { try? input.close() }
-            guard let bytes = try input.read(upToCount: limit + 1), bytes.count == length else { throw IPAUpdateError.invalidPairing }
-            rp_pairing_file_free(try parse(bytes))
-            return bytes
+        static func validatePairing(_ data: Data) throws {
+            rp_pairing_file_free(try parse(data))
         }
 
         // Do not contact a LAN host at the same private address when the loopback VPN is off.
-        private static func hasLocalTunnel() -> Bool {
+        static func hasLocalTunnel() -> Bool {
             var interfaces: UnsafeMutablePointer<ifaddrs>?
             guard getifaddrs(&interfaces) == 0, let head = interfaces else { return false }
             defer { freeifaddrs(head) }
@@ -119,8 +109,14 @@
             return .init(version: value("CFBundleShortVersionString"), build: build)
         }
 
-        func open(_ path: String) throws {
+        func connectAFC() throws {
+            guard afc == nil else { return }
             try Self.check(afc_client_connect_rsd(adapter, handshake, &afc), .connection)
+            guard afc != nil else { throw IPAUpdateError.connection }
+        }
+
+        func open(_ path: String) throws {
+            try connectAFC()
             var info = AfcFileInfo()
             if let error = afc_get_file_info(afc, "PublicStaging", &info) {
                 idevice_error_free(error)
@@ -145,13 +141,16 @@
             try Self.check(afc_file_close(handle), .staging)
         }
 
-        func upgrade(_ path: String, bundleID: String) throws {
+        func submit(_ action: IPAUpdate.Action, path: String, bundleID: String) throws {
             let client = try proxy()
             defer { installation_proxy_client_free(client) }
             guard let options = plist_new_dict() else { throw IPAUpdateError.rejected }
             defer { plist_free(options) }
             plist_dict_set_item(options, "CFBundleIdentifier", plist_new_string(bundleID))
-            try Self.check(installation_proxy_upgrade(client, path, options), .rejected)
+            switch action {
+            case .install: try Self.check(installation_proxy_install(client, path, options), .rejected)
+            case .upgrade: try Self.check(installation_proxy_upgrade(client, path, options), .rejected)
+            }
         }
 
         func removeStagingFile(_ path: String) {

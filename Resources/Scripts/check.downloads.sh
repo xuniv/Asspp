@@ -9,6 +9,8 @@ swiftc Asspp/Backend/AppStore/StoreProtocol.swift \
     Asspp/Backend/AppStore/StoreDownloadProtocol.swift \
     Asspp/Backend/Downloader/DownloadVersion.swift \
     Asspp/Backend/UnfairPlay/UnfairPlayExport.swift \
+    Asspp/Backend/Downloader/IPADocuments.swift \
+    Resources/Tests/IPADocumentChecks.swift \
     Resources/Tests/DownloadProtocolChecks.swift -o "$download_check_dir/download-checks"
 "$download_check_dir/download-checks"
 if [ "$(uname -s)" = Darwin ]; then

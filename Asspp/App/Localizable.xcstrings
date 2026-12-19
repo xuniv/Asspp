@@ -5460,22 +5460,6 @@
         }
       }
     },
-    "This app is not installed. Use Install via OTA for a new installation." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This app is not installed. Use Install via OTA for a new installation."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "尚未安装此应用。首次安装请使用“通过 OTA 安装”。"
-          }
-        }
-      }
-    },
     "The installed app is already at this version or newer. Choose a newer IPA." : {
       "localizations" : {
         "en" : {
@@ -5504,38 +5488,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法传输 IPA。请检查可用空间并保持 LocalDevVPN 连接。"
-          }
-        }
-      }
-    },
-    "iOS did not complete the update. Check the signature, original App Store license and device compatibility." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iOS did not complete the update. Check the signature, original App Store license and device compatibility."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iOS 未能完成更新。请检查签名、原 App Store 许可和设备兼容性。"
-          }
-        }
-      }
-    },
-    "The update was submitted, but the installed build could not be confirmed. Check the app before retrying." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The update was submitted, but the installed build could not be confirmed. Check the app before retrying."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已提交更新，但未能确认安装的构建版本。请先检查应用，再决定是否重试。"
           }
         }
       }
@@ -5664,22 +5616,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "设备配对"
-          }
-        }
-      }
-    },
-    "Use this device’s remote pairing file and LocalDevVPN with default settings. Treat the file like a password. Asspp keeps it in memory until you forget it or the app quits." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Use this device’s remote pairing file and LocalDevVPN with default settings. Treat the file like a password. Asspp keeps it in memory until you forget it or the app quits."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请使用本机的远程配对文件和默认配置的 LocalDevVPN。请像保管密码一样保护此文件。Asspp 仅将它保留在内存中，直至您清除它或退出应用。"
           }
         }
       }
@@ -5876,22 +5812,6 @@
         }
       }
     },
-    "Use Update Installed App for an existing app. Install via OTA starts a new installation." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Use Update Installed App for an existing app. Install via OTA starts a new installation."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "如已安装此应用，请选择“更新已安装的应用”。“通过 OTA 安装”将开始新安装。"
-          }
-        }
-      }
-    },
     "iOS received the manifest. Waiting for the IPA request…" : {
       "localizations" : {
         "en" : {
@@ -5936,6 +5856,438 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "完成"
+          }
+        }
+      }
+    },
+    "Could Not Open Library" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could Not Open Library"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法打开资料库"
+          }
+        }
+      }
+    },
+    "Asspp could not move its library to private storage. Keep the existing files, check free space and reopen Asspp." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asspp could not move its library to private storage. Keep the existing files, check free space and reopen Asspp."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asspp 无法将资料库移至私有存储空间。请保留现有文件，检查可用空间后重新打开 Asspp。"
+          }
+        }
+      }
+    },
+    "Saving Pairing File…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saving Pairing File…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在保存配对文件…"
+          }
+        }
+      }
+    },
+    "Pairing File Saved" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pairing File Saved"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配对文件已保存"
+          }
+        }
+      }
+    },
+    "Replace Pairing File" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replace Pairing File"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "替换配对文件"
+          }
+        }
+      }
+    },
+    "Use this device’s remote pairing file and LocalDevVPN with default settings. Asspp saves a private file on this device, excluded from backups. Keep the original safe." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use this device’s remote pairing file and LocalDevVPN with default settings. Asspp saves a private file on this device, excluded from backups. Keep the original safe."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请使用本机的远程配对文件和默认配置的 LocalDevVPN。Asspp 将配对文件保存在本机私有目录中，不会将其纳入备份。请妥善保管原文件。"
+          }
+        }
+      }
+    },
+    "Remove the saved pairing file from Asspp?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove the saved pairing file from Asspp?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要从 Asspp 移除已保存的配对文件吗？"
+          }
+        }
+      }
+    },
+    "Installation Method" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installation Method"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安装方式"
+          }
+        }
+      }
+    },
+    "OTA" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OTA"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OTA"
+          }
+        }
+      }
+    },
+    "iDevice" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iDevice"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iDevice"
+          }
+        }
+      }
+    },
+    "Switch to iDevice" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch to iDevice"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换到 iDevice"
+          }
+        }
+      }
+    },
+    "Switch to OTA" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch to OTA"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换到 OTA"
+          }
+        }
+      }
+    },
+    "Install via iDevice" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Install via iDevice"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通过 iDevice 安装"
+          }
+        }
+      }
+    },
+    "iDevice installs a new app or updates the existing app if this IPA is newer." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iDevice installs a new app or updates the existing app if this IPA is newer."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iDevice 可安装新应用。如果此 IPA 的版本更高，还可更新已安装的应用。"
+          }
+        }
+      }
+    },
+    "Install or Update" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Install or Update"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安装或更新"
+          }
+        }
+      }
+    },
+    "Installing App…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installing App…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在安装应用…"
+          }
+        }
+      }
+    },
+    "Installation Verified" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installation Verified"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已确认安装成功"
+          }
+        }
+      }
+    },
+    "Could not save or remove the pairing file. Unlock this device and check available storage." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not save or remove the pairing file. Unlock this device and check available storage."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法保存或移除配对文件。请解锁此设备并检查可用存储空间。"
+          }
+        }
+      }
+    },
+    "The installed app changed during transfer. Check its version and try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The installed app changed during transfer. Check its version and try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已安装的应用在传输期间发生变化。请检查版本并重试。"
+          }
+        }
+      }
+    },
+    "This app is not installed. Choose Install via iDevice or Install via OTA to install it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This app is not installed. Choose Install via iDevice or Install via OTA to install it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此应用尚未安装。请选择“通过 iDevice 安装”或“通过 OTA 安装”。"
+          }
+        }
+      }
+    },
+    "iOS did not complete the installation. Check the signature, original App Store license and device compatibility." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS did not complete the installation. Check the signature, original App Store license and device compatibility."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS 未能完成安装。请检查签名、原 App Store 许可和设备兼容性。"
+          }
+        }
+      }
+    },
+    "The IPA was submitted, but the installed build could not be confirmed. Check the app before retrying." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The IPA was submitted, but the installed build could not be confirmed. Check the app before retrying."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已提交 IPA，但未能确认安装的构建版本。请先检查应用，再决定是否重试。"
+          }
+        }
+      }
+    },
+    "Refresh IPA Files" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refresh IPA Files"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刷新 IPA 文件"
+          }
+        }
+      }
+    },
+    "Updating Files…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updating Files…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在更新文件…"
+          }
+        }
+      }
+    },
+    "Some IPAs could not be shared. Check available storage and refresh Files." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some IPAs could not be shared. Check available storage and refresh Files."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "部分 IPA 无法共享。请检查可用存储空间并刷新文件。"
+          }
+        }
+      }
+    },
+    "Files" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Files"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文件"
+          }
+        }
+      }
+    },
+    "Find copies in Files > On My iPhone or iPad > Asspp. IPAs may contain account details. Editing a copy leaves the original in Asspp unchanged." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find copies in Files > On My iPhone or iPad > Asspp. IPAs may contain account details. Editing a copy leaves the original in Asspp unchanged."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可在“文件”>“我的 iPhone”或“我的 iPad”>“Asspp”中找到副本。IPA 可能包含账户信息。编辑副本不会更改 Asspp 中的原文件。"
           }
         }
       }

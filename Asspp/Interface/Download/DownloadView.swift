@@ -61,17 +61,28 @@ struct DownloadView: View {
             }
             .navigationTitle("Downloads")
             .task {
+                var renamed = false
                 for manifest in vm.manifests where manifest.completed {
                     if Task.isCancelled { break }
+                    let previous = manifest.version
                     await manifest.resolveDownloadedVersion()
+                    if previous != manifest.version { renamed = true }
                 }
                 vm.saveManifests()
+                #if os(iOS)
+                    if renamed { SharedIPAs.shared.refresh() }
+                #endif
             }
             .navigationDestination(for: PackageManifest.self) { PackageView(pkg: $0) }
             .sheet(item: $selected) { manifest in
                 NavigationStack { DownloadUpdateView(manifest: manifest, updates: updates) }
             }
             .toolbar {
+                #if os(iOS)
+                    if #available(iOS 17.4, *) {
+                        ToolbarItem(placement: .topBarLeading) { InstallationMethodButton() }
+                    }
+                #endif
                 ToolbarItemGroup(placement: .primaryAction) {
                     Menu {
                         Button("Check & Download All", systemImage: "arrow.down.circle") {

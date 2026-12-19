@@ -142,6 +142,9 @@ class Downloads {
                                 try await self.finalize(manifest: request, preparedContentAt: url)
                                 await MainActor.run {
                                     request.state.complete()
+                                    #if os(iOS)
+                                        SharedIPAs.shared.refresh()
+                                    #endif
                                     self.refreshRunningTaskCount()
                                     self.saveManifests()
                                 }
@@ -206,6 +209,9 @@ class Downloads {
         registeredCallbacks.remove(request.id)
         request.delete()
         manifests.removeAll(where: { $0.id == request.id })
+        #if os(iOS)
+            SharedIPAs.shared.refresh()
+        #endif
         refreshRunningTaskCount()
     }
 
@@ -215,12 +221,18 @@ class Downloads {
         registeredCallbacks.remove(request.id)
         request.delete()
         request.state = .init()
+        #if os(iOS)
+            SharedIPAs.shared.refresh()
+        #endif
         resume(request: request)
     }
 
     func removeAll() {
         manifests.forEach { $0.delete() }
         manifests.removeAll()
+        #if os(iOS)
+            SharedIPAs.shared.refresh()
+        #endif
         registeredCallbacks.removeAll()
         refreshRunningTaskCount()
     }

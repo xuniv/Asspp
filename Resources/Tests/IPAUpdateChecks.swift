@@ -10,6 +10,7 @@ private final class UpdateDeviceDouble: IPAUpdateDevice {
     var closed = 0
     var removed = 0
     var upgrades = 0
+    var installs = 0
     var bytes = Data()
     var writes = 0
 
@@ -37,9 +38,9 @@ private final class UpdateDeviceDouble: IPAUpdateDevice {
 
     func close() { closed += 1 }
 
-    func upgrade(_ path: String, bundleID: String) throws {
+    func submit(_ action: IPAUpdate.Action, path: String, bundleID: String) throws {
         precondition(closed == 1 && path == self.path && bundleID == "example.app")
-        upgrades += 1
+        if action == .upgrade { upgrades += 1 } else { installs += 1 }
         if failure == .rejected { throw IPAUpdateError.rejected }
     }
 
@@ -78,17 +79,32 @@ func checkIPAUpdates(in directory: URL) throws {
     precondition(events.first == .checking && events.contains(.transferring(100)))
     precondition(events.suffix(3) == [.upgrading, .verifying, .completed])
 
-    func expect(_ error: IPAUpdateError, _ versions: [Version?], uploads: Int = 0, upgrades: Int = 0) throws {
+    let first = UpdateDeviceDouble([nil, nil, target])
+    events = []
+    try IPAUpdate.run(file: file, metadata: metadata, device: first, intent: .installOrUpdate) { events.append($0) }
+    precondition(first.bytes == bytes && first.installs == 1 && first.upgrades == 0 && first.removed == 1)
+    precondition(events.suffix(3) == [.installing, .verifying, .completed])
+    let upgrade = UpdateDeviceDouble([old, old, target])
+    try IPAUpdate.run(file: file, metadata: metadata, device: upgrade, intent: .installOrUpdate) { _ in }
+    precondition(upgrade.installs == 0 && upgrade.upgrades == 1 && upgrade.removed == 1)
+
+    func expect(_ error: IPAUpdateError, _ versions: [Version?], uploads: Int = 0, upgrades: Int = 0,
+                installs: Int = 0, intent: IPAUpdate.Intent = .updateOnly) throws {
         let device = UpdateDeviceDouble(versions)
         device.failure = error
         do {
-            try IPAUpdate.run(file: file, metadata: metadata, device: device) { precondition($0 != .completed) }
+            try IPAUpdate.run(file: file, metadata: metadata, device: device, intent: intent) { precondition($0 != .completed) }
             fatalError("An unsafe or unverified update was accepted")
         } catch let failure as IPAUpdateError { precondition(error == failure) }
-        precondition(device.closed == uploads && device.removed == uploads && device.upgrades == upgrades)
+        precondition(device.closed == uploads && device.removed == uploads && device.upgrades == upgrades && device.installs == installs)
     }
 
     try expect(.notInstalled, [nil])
+    try expect(.notNewer, [newer], intent: .installOrUpdate)
+    try expect(.installationChanged, [nil, old], uploads: 1, intent: .installOrUpdate)
+    try expect(.notInstalled, [old, nil], uploads: 1, intent: .installOrUpdate)
+    try expect(.rejected, [nil, nil], uploads: 1, installs: 1, intent: .installOrUpdate)
+    try expect(.unconfirmed, [nil, nil, nil], uploads: 1, installs: 1, intent: .installOrUpdate)
     try expect(.notNewer, [target])
     try expect(.notNewer, [newer])
     try expect(.staging, [old], uploads: 1)
@@ -108,5 +124,5 @@ func checkIPAUpdates(in directory: URL) throws {
     precondition(cancelled.closed == 1 && cancelled.removed == 1 && cancelled.upgrades == 0)
     let original = try Data(contentsOf: file)
     precondition(original == bytes)
-    print("In-place IPA update, version guards, transfer cleanup and build verification checks passed.")
+    print("Paired IPA install and in-place update, version guards, transfer cleanup and build verification checks passed.")
 }

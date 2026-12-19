@@ -1,40 +1,34 @@
 #if os(iOS)
     import SwiftUI
-    import UniformTypeIdentifiers
 
     struct IPAUpdateButton: View {
         let package: AppStore.AppPackage
         let file: URL
         var country: String?
+        var intent = IPAUpdate.Intent.updateOnly
         @State private var showing = false
 
         var body: some View {
-            Button("Update Installed App", systemImage: "arrow.up.circle") { showing = true }
-                .sheet(isPresented: $showing) {
-                    NavigationStack { IPAUpdateView(package: package, file: file, country: country) }
+            Button { showing = true } label: {
+                if intent == .installOrUpdate {
+                    Label("Install via iDevice", systemImage: "iphone")
+                } else {
+                    Label("Update Installed App", systemImage: "arrow.up.circle")
                 }
+            }
+            .sheet(isPresented: $showing) {
+                NavigationStack { IPAUpdateView(package: package, file: file, country: country, intent: intent) }
+            }
         }
-    }
-
-    /// Pairing is opt-in and memory-only. Keep it available for the user's next
-    /// update, never in a download record, backup, or the web runtime.
-    @MainActor
-    @Observable
-    final class UpdatePairing {
-        static let shared = UpdatePairing()
-        var record: Data?
-        var running = false
     }
 
     private struct IPAUpdateView: View {
         let package: AppStore.AppPackage
         let file: URL
         let country: String?
+        let intent: IPAUpdate.Intent
         @Environment(\.dismiss) private var dismiss
-        @Environment(\.openURL) private var openURL
         @State private var pairing = UpdatePairing.shared
-        @State private var choosing = false
-        @State private var loading = false
         @State private var error: String?
         @State private var stage: IPAUpdate.Stage?
         @State private var operation: Task<Void, Error>?
@@ -47,44 +41,33 @@
                     Text(package.software.bundleID).font(.caption).textSelection(.enabled)
                     LabeledContent("IPA Version", value: package.software.version)
                 } footer: {
-                    Text("If iOS says this bundle ID is already installed, keep the existing app. Choose how to update it below.")
+                    if intent == .installOrUpdate {
+                        Text("iDevice installs a new app or updates the existing app if this IPA is newer.")
+                    } else {
+                        Text("If iOS says this bundle ID is already installed, keep the existing app. Choose how to update it below.")
+                    }
                 }
                 if #available(iOS 17.4, *) {
-                    Section {
-                        if pairing.record == nil {
-                            Button("Choose Pairing File", systemImage: "doc.badge.plus") { choosing = true }
-                            if loading { ProgressView() }
-                            Link("Pairing File Guide", destination: URL(string: "https://github.com/claration/Impactor#pairing-file")!)
-                        } else {
-                            Button("Forget Pairing File", role: .destructive) {
-                                pairing.record = nil
-                                error = nil
-                            }
-                        }
-                        Button("Connect LocalDevVPN", systemImage: "network") {
-                            openURL(URL(string: "localdevvpn://enable")!) { opened in
-                                if !opened { openURL(URL(string: "https://github.com/jkcoxson/LocalDevVPN#download")!) }
-                            }
-                        }
-                    } header: {
-                        Text("Device Pairing")
-                    } footer: {
-                        Text("Use this device’s remote pairing file and LocalDevVPN with default settings. Treat the file like a password. Asspp keeps it in memory until you forget it or the app quits.")
-                    }
-                    .disabled(pairing.running || loading)
+                    DevicePairingSection()
                     Section {
                         if let stage { status(stage) }
                         if let error { Text(error).foregroundStyle(.red) }
                         if let operation {
-                            if stage != .upgrading && stage != .verifying && stage != .completed {
+                            if stage != .installing && stage != .upgrading && stage != .verifying && stage != .completed {
                                 Button("Cancel", role: .cancel) {
                                     cancelling = true
                                     operation.cancel()
                                 }.disabled(cancelling)
                             }
                         } else if stage != .completed {
-                            Button("Update with This IPA", systemImage: "arrow.up.circle.fill") { update() }
-                                .disabled(pairing.record == nil || pairing.running || loading)
+                            Button { install() } label: {
+                                if intent == .installOrUpdate {
+                                    Label("Install or Update", systemImage: "iphone")
+                                } else {
+                                    Label("Update with This IPA", systemImage: "arrow.up.circle.fill")
+                                }
+                            }
+                            .disabled(!pairing.hasFile || pairing.busy)
                         }
                     } footer: {
                         Text("Keep Asspp open. iOS checks the original IPA’s signature and license. Asspp never removes or re-signs the installed app.")
@@ -105,23 +88,11 @@
                 }
                 .disabled(pairing.running)
             }
-            .navigationTitle("Update Installed App")
+            .navigationTitle(intent == .installOrUpdate ? String(localized: "Install via iDevice") : String(localized: "Update Installed App"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Done") { dismiss() }.disabled(operation != nil || loading) }
-            .interactiveDismissDisabled(operation != nil || loading)
-            .fileImporter(isPresented: $choosing, allowedContentTypes: [.data]) { result in
-                guard case let .success(url) = result else { return }
-                loading = true
-                error = nil
-                Task {
-                    defer { loading = false }
-                    do {
-                        pairing.record = try await Task.detached(priority: .userInitiated) {
-                            try PairedUpdateDevice.readPairing(url)
-                        }.value
-                    } catch { self.error = IPAUpdateError.invalidPairing.localizedDescription }
-                }
-            }
+            .toolbar { Button("Done") { dismiss() }.disabled(operation != nil || pairing.loading) }
+            .interactiveDismissDisabled(operation != nil || pairing.loading)
+            .onChange(of: pairing.loading) { _, _ in error = nil }
         }
 
         @ViewBuilder private func status(_ stage: IPAUpdate.Stage) -> some View {
@@ -134,27 +105,35 @@
                 } currentValueLabel: {
                     Text(Double(percent) / 100, format: .percent)
                 }
+            case .installing: ProgressView("Installing App…")
             case .upgrading: ProgressView("Updating Installed App…")
             case .verifying: ProgressView("Verifying Installed Build…")
             case .completed:
-                Label("Update Verified", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                if intent == .installOrUpdate {
+                    Label("Installation Verified", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                } else {
+                    Label("Update Verified", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                }
             }
         }
 
-        private func update() {
-            guard !pairing.running, let record = pairing.record else { return }
+        private func install() {
+            guard !pairing.busy, pairing.hasFile else { return }
             pairing.running = true
             error = nil
             cancelling = false
             stage = .connecting
             let id = package.software.bundleID
             let (events, sender) = AsyncStream<IPAUpdate.Stage>.makeStream(bufferingPolicy: .bufferingNewest(1))
-            let work = Task.detached(priority: .userInitiated) { [file] in
+            let work = Task.detached(priority: .userInitiated) { [file, intent] in
                 defer { sender.finish() }
                 let metadata = try StorePackageValidator.installMetadata(at: file, bundleID: id, requireBuild: true)
                 try Task.checkCancellation()
+                let record = try PairingFile().load()
+                try await UpdatePairing.ensureTunnel()
+                try Task.checkCancellation()
                 let device = try PairedUpdateDevice(pairing: record)
-                try IPAUpdate.run(file: file, metadata: metadata, device: device) { sender.yield($0) }
+                try IPAUpdate.run(file: file, metadata: metadata, device: device, intent: intent) { sender.yield($0) }
             }
             operation = work
             Task {

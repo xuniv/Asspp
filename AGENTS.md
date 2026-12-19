@@ -56,7 +56,7 @@ xcconfig hierarchy: `Debug.xcconfig`/`Release.xcconfig` → `Base.xcconfig` → 
 ### Backend Layer (`Asspp/Backend/`)
 
 - **AppStore/**: `AppStore` singleton manages accounts and device identifier. `AuthenticationService` handles auth using the bundled client Store runtime; `AddAccountView` retains the authenticator across verification-code attempts. `AppPackage`/`AppPackageArchive`/`UserAccount` are model wrappers around ApplePackage types.
-- **Downloader/**: `Downloads` singleton manages download queue via `Digger`. `PackageManifest` tracks per-download state and IPA signature injection. Downloads persist to `Documents/Asspp/Packages/`.
+- **Downloader/**: `Downloads` singleton manages download queue via `Digger`. `PackageManifest` tracks per-download state and IPA signature injection. On iOS the private library lives in `Library/Application Support/Asspp/Library` after migration. macOS retains `Documents/Asspp`.
 - **Installer/**: iOS-only Vapor HTTPS server serving IPA files for OTA installation via `itms-services://` protocol. Uses TLS certs from `Certificates/localhost.qaq.wiki/` bundle.
 - **DeviceCTL/**: macOS-only device management via `devicectl` CLI. `DeviceManager` handles app installation to connected iOS devices.
 - **LogManager.swift**: Thread-safe log singleton feeding `Settings/LogView`.
@@ -68,7 +68,7 @@ SwiftUI views organized by feature: Account, Search, Download, Installed (macOS 
 ### Key Patterns
 
 - **Observation**: `AppStore`, `Downloads`, `Installer`, `DeviceManager`, `PackageManifest` all use `@Observable` (not legacy `ObservableObject`).
-- **Persistence**: Custom `@PublishedPersist` / `@Persist` property wrappers (in `Extension/PublishedPersist.swift`) back properties to file storage (`Documents/Config/`) or Keychain. Accounts stored in Keychain; downloads and settings use file storage.
+- **Persistence**: Custom `@PublishedPersist` / `@Persist` property wrappers (in `Extension/PublishedPersist.swift`) back properties to file storage (the private library’s `Config` directory) or Keychain. Accounts stored in Keychain; downloads and settings use file storage.
 - **Platform branching**: Heavy use of `#if os(macOS)` / `#if os(iOS)` / `#if canImport(UIKit)` for platform-specific code paths.
 - **Singletons**: `AppStore.this`, `Downloads.this` are `@MainActor` singletons.
 - **Localization**: English + Simplified Chinese (zh-Hans) via `.xcstrings` format in `Asspp/App/`.
@@ -102,6 +102,7 @@ SwiftUI views organized by feature: Account, Search, Download, Installed (macOS 
 - Authentication logs may include fixed runtime diagnostic codes, numeric HTTP status and attempt counts only. Never retain account messages, credentials, cookies, signatures, or redirect queries.
 - OTA URLs use `InstallationProtocol.installLink`: the port belongs only in the HTTPS manifest URL. System certificate verification must remain enabled; never add trust-all delegates, custom root anchors to bypass device trust, or ATS-wide exceptions.
 - The CA endpoint serves a DER-root `.mobileconfig` with `application/x-apple-aspen-config`; `Installer.certificateURL()` waits for server readiness. Bind both local servers to loopback. Tools lets iOS choose the legacy domain or a per-installation offline identity for `asspp.localhost`. The offline CA signing key is ephemeral and the leaf identity stays in backup-excluded app support. The profile must contain public certificates only; never embed a root private key or personal signing identity.
+- iOS stores the user-selected remote pairing plist as a protected, backup-excluded file in `Application Support/Asspp/Pairing`. Keep this separate from Store provisioning, installation certificates, account records and the shared Documents tree. Only validated IPA copies belong in the Files folders. Never hard-link an editable copy to an installation source.
 - Imported IPA files stay separate from downloaded packages/accounts. Stream/copy files without modification, validate only bounded main-app plist metadata, purge imports on restart and after 24 hours, and enforce the 8 GiB cap.
 - Run `bash Resources/Scripts/check.authentication-installer.sh` along with download checks. CI is manual only and checks an exact source SHA and configured version before starting one Apple Silicon iOS build. It builds device/simulator libraries once and publishes the same checked IPA artifacts. Mac packages remain an explicit local build option; never restore automatic push, PR, tag or polling builds. Preserve release privacy checks before any artifact publication.
 

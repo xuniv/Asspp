@@ -10,9 +10,7 @@ struct ImportIPAView: View {
     @State private var choosing = false
     @State private var busy = false
     @State private var error: String?
-    #if os(iOS)
-        @State private var installer: Installer?
-    #else
+    #if os(macOS)
         @State private var devices = DeviceManager()
     #endif
 
@@ -49,13 +47,7 @@ struct ImportIPAView: View {
                     Text(item.package.software.version)
                     Text(ByteCountFormatter.string(fromByteCount: item.size, countStyle: .file))
                     #if os(iOS)
-                        IPAUpdateButton(package: item.package, file: item.url)
-                        Button("Install via OTA") {
-                            Task {
-                                do { error = nil; installer = try await Installer(archive: item.package, path: item.url) }
-                                catch { self.error = error.localizedDescription }
-                            }
-                        }
+                        IPAInstallActions(package: item.package, file: item.url)
                         Button("Install via AirDrop") { AirDrop(items: [item.url]) }
                         IPAShareRow(url: item.url)
                     #else
@@ -91,9 +83,7 @@ struct ImportIPAView: View {
             }
         }
         .onAppear { store.cleanup() }
-        #if os(iOS)
-            .sheet(item: $installer) { installer?.destroy(); installer = nil } content: { InstallerView(installer: $0) }
-        #else
+        #if os(macOS)
             .task { await devices.loadDevices() }
         #endif
     }

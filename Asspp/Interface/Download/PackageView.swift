@@ -6,7 +6,6 @@
 //
 
 import ApplePackage
-import ButtonKit
 import Kingfisher
 import SwiftUI
 
@@ -26,10 +25,6 @@ struct PackageView: View {
     }
 
     @Environment(\.dismiss) var dismiss
-    #if os(iOS)
-        @State private var installer: Installer?
-        @State private var error: String = ""
-    #endif
     #if os(macOS)
         @State private var copied = false
     #endif
@@ -71,28 +66,7 @@ struct PackageView: View {
                 #endif
                 #if os(iOS)
                     Section {
-                        if archive.entityType != .appleTV {
-                            IPAUpdateButton(package: archive, file: url, country: pkg.storefront)
-                        }
-                        AsyncButton {
-                            do {
-                                error = ""
-                                installer = try await Installer(archive: archive, path: url)
-                            } catch {
-                                self.error = error.localizedDescription
-                                throw error
-                            }
-                        } label: {
-                            Text("Install via OTA")
-                        }
-                        .disabledWhenLoading()
-                        .sheet(item: $installer) {
-                            installer?.destroy()
-                            installer = nil
-                        } content: {
-                            InstallerView(installer: $0)
-                        }
-
+                        IPAInstallActions(package: archive, file: url, country: pkg.storefront)
                         Button("Install via AirDrop") {
                             let newUrl = temporaryDirectory
                                 .appendingPathComponent("\(archive.software.bundleID)-\(archive.software.version)")
@@ -104,13 +78,6 @@ struct PackageView: View {
                         IPAShareRow(url: url)
                     } header: {
                         Text("Control")
-                    } footer: {
-                        if error.isEmpty {
-                            Text("Use Update Installed App for an existing app. Install via OTA starts a new installation.")
-                        } else {
-                            Text(error)
-                                .foregroundStyle(.red)
-                        }
                     }
                 #endif
 

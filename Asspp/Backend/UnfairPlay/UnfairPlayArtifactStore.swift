@@ -89,6 +89,9 @@ final class UnfairPlayArtifactStore {
         try FileManager.default.moveItem(at: folder, to: finalFolder)
         items.insert(UnfairPlayArtifact(id: id, url: finalFolder.appendingPathComponent(url.lastPathComponent),
                                         size: size, record: saved), at: 0)
+        #if os(iOS)
+            SharedIPAs.shared.refresh()
+        #endif
     }
 
     func outputs(for source: URL) -> [UnfairPlayArtifact] {
@@ -104,6 +107,9 @@ final class UnfairPlayArtifactStore {
         guard items.contains(where: { $0.id == item.id }) else { return }
         try FileManager.default.removeItem(at: item.url.deletingLastPathComponent())
         items.removeAll { $0.id == item.id }
+        #if os(iOS)
+            SharedIPAs.shared.refresh()
+        #endif
     }
 
     func discard(_ url: URL) {

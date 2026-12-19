@@ -26,7 +26,7 @@ enum UnfairPlayExport {
         return destination
     }
 
-    private static func filenameComponent(_ value: String, limit: Int) -> String {
+    static func filenameComponent(_ value: String, limit: Int) -> String {
         let bytes = value.trimmingCharacters(in: .whitespacesAndNewlines).utf8.prefix(limit).map { byte -> UInt8 in
             switch byte {
             case 45, 46, 95, 48 ... 57, 65 ... 90, 97 ... 122: byte

@@ -7,6 +7,7 @@ import Foundation
 @main
 struct DownloadProtocolChecks {
     static func main() async throws {
+        try checkIPADocuments()
         try checkDecryptedExport()
 
         for (older, newer) in [("1.9", "1.10"), ("1.2.2.99", "1.2.2.113"), ("2.0", "10.0"), ("0.9.7", "0.10"), ("1.0.1", "1.0.1000000000000000000000000")] {

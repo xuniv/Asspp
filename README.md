@@ -104,12 +104,18 @@ Builds require `bash Resources/Scripts/prepare.store.runtime.sh` before Xcode. F
 
 The normal IPA includes the app's localizations. `Asspp-AltStore.ipa` is an English-only variant for https://xuniv.github.io/alt/source.json and passes that source's existing publication gate. Installing App Store IPAs through the local OTA installer requires installing its CA profile and enabling full certificate trust in iOS Settings.
 
-## Updating an app on this iPhone or iPad
+## Installing and updating apps on iPhone and iPad
 
-OTA asks iOS to install through a manifest. If iOS rejects the request because an app with the same bundle ID already exists, keep the existing app. Retrying the certificate setup will not resolve that conflict.
+Select **OTA** or **iDevice** in **Tools → Installation Settings** or on a downloaded or imported IPA. The button at the top of Downloads switches the same saved preference. OTA uses the selected local domain and trusted CA. If iOS reports a duplicate bundle ID, keep the existing app and choose **Update Installed App**.
 
-1. In Downloads, open the newer IPA and choose **Update Installed App**. This action is also available after **Download Latest** completes and for imported IPAs.
-2. On iOS 17.4 or later, choose the [remote pairing file for this device](https://github.com/claration/Impactor#pairing-file) and connect [LocalDevVPN](https://github.com/jkcoxson/LocalDevVPN#download) using its default settings. Protect the file like a password. Asspp holds a copy in memory until you choose **Forget Pairing File** or quit. It does not send it to a server.
-3. Choose **Update with This IPA** and keep Asspp open. Asspp checks that the target app is installed and the IPA is newer, transfers it in 1 MiB chunks through the local tunnel, requests an in-place upgrade, and checks the installed build. Free space for a staging copy is required. iOS verifies the signature and any required license.
+1. On iOS 17.4 or later, choose **iDevice** and import the [remote pairing file for this device](https://github.com/claration/Impactor#pairing-file). Import it once after upgrading from 4.6. Asspp validates the file before replacing its saved copy at `Library/Application Support/Asspp/Pairing/pairingFile.plist`. This file uses complete file protection and is excluded from backup. **Forget Pairing File** removes the saved copy. Protect your original like a password.
+2. Use [LocalDevVPN](https://github.com/jkcoxson/LocalDevVPN#download) with its default settings. Asspp can open the VPN app and check the local connection when you return. The callback carries no pairing or account data. LocalDevVPN is no longer available to new App Store users.
+3. Choose **Install via iDevice → Install or Update**. Keep Asspp open and leave space for a staging copy. Asspp checks the installed version, sends the IPA in 1 MiB chunks and checks again before requesting a new installation or an in-place upgrade. It then verifies the installed build. **Update Installed App** only updates apps already on the device.
 
-LocalDevVPN is no longer available to new App Store users. If you do not have it, use **Open in App Store** for eligible updates, or share the original IPA to a Mac and use Apple Configurator on the connected device. Back up important data before updating.
+iOS verifies signatures, licenses and compatibility. Back up important data before updating. You can also use **Open in App Store** for eligible updates or share the original IPA to a Mac for Apple Configurator.
+
+## Files on iOS
+
+Open Asspp immediately after upgrading so it can move the old library and download history out of Documents. Until that first launch, avoid sharing the old Asspp folder. In **Files → On My iPhone/iPad → Asspp**, open **Downloads**, **Imports** or **Processed**. Copies use bundle IDs and versions. IPAs may include account information. Only share files with trusted recipients.
+
+Changes made in Files leave the private installation sources intact. Use **Tools → Refresh IPA Files** to recreate missing copies. To remove a managed IPA, delete it in Asspp. Files that you edited or renamed remain yours to manage. Imported IPAs expire after 24 hours or at the next app launch. The system may need additional storage to create copies.

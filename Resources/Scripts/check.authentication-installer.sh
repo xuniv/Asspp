@@ -11,6 +11,8 @@ swiftc Asspp/Backend/AppStore/StoreProtocol.swift \
     Asspp/Backend/Installer/OfflineInstallationIdentity.swift \
     Asspp/Backend/Downloader/DownloadVersion.swift \
     Asspp/Backend/Installer/IPAUpdate.swift \
+    Asspp/Backend/Installer/PairingFile.swift \
+    Resources/Tests/PairingFileChecks.swift \
     Resources/Tests/IPAUpdateChecks.swift \
     Resources/Tests/AuthenticationInstallerChecks.swift -o "$check_dir/checks"
 "$check_dir/checks" "$check_dir"
@@ -31,6 +33,7 @@ if [ "$(uname -s)" = Darwin ]; then
         Asspp/Backend/Installer/LocalCertificate.swift \
         Asspp/Backend/Installer/OfflineInstallationIdentity.swift \
         Asspp/Backend/Installer/IPAUpdate.swift \
+        Asspp/Interface/Download/InstallationMethod.swift \
         Asspp/Interface/Download/IPAUpdateView.swift \
         Asspp/Interface/Download/ImportIPAView.swift \
         Asspp/Interface/Download/InstallerView.swift \

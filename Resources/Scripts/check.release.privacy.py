@@ -83,6 +83,11 @@ def check(archive):
             raise ValueError("application version does not match Version.xcconfig")
         if os.environ.get("GITHUB_REF_TYPE") == "tag" and os.environ.get("GITHUB_REF_NAME") != version:
             raise ValueError("release tag does not match the application version")
+        if app.parent.name == "Payload":
+            if any(metadata.get(key) is not True for key in ("UIFileSharingEnabled", "LSSupportsOpeningDocumentsInPlace")):
+                raise ValueError("iOS Files integration is disabled")
+            if not any("asspp-device" in entry.get("CFBundleURLSchemes", []) for entry in metadata.get("CFBundleURLTypes", [])):
+                raise ValueError("LocalDevVPN return scheme is missing")
         if any(key in metadata for key in ("TeamIdentifier", "ApplicationIdentifierPrefix", "DeveloperName")):
             raise ValueError("application metadata contains a developer identity")
 

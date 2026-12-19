@@ -159,7 +159,11 @@ struct SettingView: View {
         }
         .alert("Reset Application", isPresented: $showResetConfirmation) {
             Button("Reset", role: .destructive) {
-                try? FileManager.default.removeItem(at: documentsDirectory)
+                #if os(iOS)
+                    try? SharedIPAs.shared.reset()
+                    UserDefaults.standard.removeObject(forKey: InstallationMethod.preferenceKey)
+                #endif
+                try? FileManager.default.removeItem(at: libraryDirectory)
                 try? FileManager.default.removeItem(at: temporaryDirectory)
                 try? FileManager.default.removeItem(at: URL.applicationSupportDirectory.appendingPathComponent("Asspp"))
                 #if os(iOS)

@@ -16,7 +16,7 @@ protocol PersistProvider {
 
 private let valueEncoder = JSONEncoder()
 private let valueDecoder = JSONDecoder()
-private let configDir = documentsDirectory
+private let configDir = libraryDirectory
     .appendingPathComponent("Config")
 
 /**

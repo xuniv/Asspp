@@ -10,7 +10,7 @@ import Foundation
 import Observation
 
 private let packagesDir = {
-    let ret = documentsDirectory.appendingPathComponent("Packages")
+    let ret = libraryDirectory.appendingPathComponent("Packages")
     try? FileManager.default.createDirectory(at: ret, withIntermediateDirectories: true)
     return ret
 }()
