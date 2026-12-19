@@ -79,8 +79,8 @@ struct DownloadView: View {
             }
             .toolbar {
                 #if os(iOS)
-                    if #available(iOS 17.4, *) {
-                        ToolbarItem(placement: .topBarLeading) { InstallationMethodButton() }
+                    ToolbarItem(placement: .topBarLeading) {
+                        if #available(iOS 17.4, *) { InstallationMethodButton() }
                     }
                 #endif
                 ToolbarItemGroup(placement: .primaryAction) {

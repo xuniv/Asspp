@@ -6,8 +6,10 @@
     @Observable
     final class SharedIPAs {
         static let shared = SharedIPAs()
-        static let storage = IPADocuments(documents: .documentsDirectory,
-                                         support: URL.applicationSupportDirectory.appendingPathComponent("Asspp", isDirectory: true))
+        nonisolated static let storage = IPADocuments(
+            documents: .documentsDirectory,
+            support: URL.applicationSupportDirectory.appendingPathComponent("Asspp", isDirectory: true),
+        )
         private let queue = DispatchQueue(label: "wiki.qaq.Asspp.Files", qos: .utility)
         private var needsRefresh = false
         private var resetting = false
