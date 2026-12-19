@@ -5395,6 +5395,550 @@
           }
         }
       }
+    },
+    "Choose a valid remote pairing file for this device." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a valid remote pairing file for this device."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请选择此设备的有效远程配对文件。"
+          }
+        }
+      }
+    },
+    "Connect LocalDevVPN with its default settings, then try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect LocalDevVPN with its default settings, then try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请使用默认设置连接 LocalDevVPN，然后重试。"
+          }
+        }
+      }
+    },
+    "Could not reach the paired device. Check LocalDevVPN and import a fresh pairing file for this device." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not reach the paired device. Check LocalDevVPN and import a fresh pairing file for this device."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法连接配对设备。请检查 LocalDevVPN 并重新导入此设备的新配对文件。"
+          }
+        }
+      }
+    },
+    "Could not check the installed version. Reconnect LocalDevVPN and try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not check the installed version. Reconnect LocalDevVPN and try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法检查已安装的版本。请重新连接 LocalDevVPN 后重试。"
+          }
+        }
+      }
+    },
+    "This app is not installed. Use Install via OTA for a new installation." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This app is not installed. Use Install via OTA for a new installation."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未安装此应用。首次安装请使用“通过 OTA 安装”。"
+          }
+        }
+      }
+    },
+    "The installed app is already at this version or newer. Choose a newer IPA." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The installed app is already at this version or newer. Choose a newer IPA."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已安装的版本相同或更新。请选择版本更高的 IPA。"
+          }
+        }
+      }
+    },
+    "Could not transfer the IPA. Check free space and keep LocalDevVPN connected." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not transfer the IPA. Check free space and keep LocalDevVPN connected."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法传输 IPA。请检查可用空间并保持 LocalDevVPN 连接。"
+          }
+        }
+      }
+    },
+    "iOS did not complete the update. Check the signature, original App Store license and device compatibility." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS did not complete the update. Check the signature, original App Store license and device compatibility."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS 未能完成更新。请检查签名、原 App Store 许可和设备兼容性。"
+          }
+        }
+      }
+    },
+    "The update was submitted, but the installed build could not be confirmed. Check the app before retrying." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The update was submitted, but the installed build could not be confirmed. Check the app before retrying."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已提交更新，但未能确认安装的构建版本。请先检查应用，再决定是否重试。"
+          }
+        }
+      }
+    },
+    "Update Installed App" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update Installed App"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新已安装的应用"
+          }
+        }
+      }
+    },
+    "IPA Version" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IPA Version"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IPA 版本"
+          }
+        }
+      }
+    },
+    "If iOS says this bundle ID is already installed, keep the existing app. Choose how to update it below." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If iOS says this bundle ID is already installed, keep the existing app. Choose how to update it below."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "若 iOS 提示已安装相同软件包 ID 的应用，请保留原应用并在下方选择更新方式。"
+          }
+        }
+      }
+    },
+    "Choose Pairing File" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose Pairing File"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择配对文件"
+          }
+        }
+      }
+    },
+    "Pairing File Guide" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pairing File Guide"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配对文件指南"
+          }
+        }
+      }
+    },
+    "Forget Pairing File" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forget Pairing File"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除配对文件"
+          }
+        }
+      }
+    },
+    "Connect LocalDevVPN" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect LocalDevVPN"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接 LocalDevVPN"
+          }
+        }
+      }
+    },
+    "Device Pairing" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Device Pairing"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设备配对"
+          }
+        }
+      }
+    },
+    "Use this device’s remote pairing file and LocalDevVPN with default settings. Treat the file like a password. Asspp keeps it in memory until you forget it or the app quits." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use this device’s remote pairing file and LocalDevVPN with default settings. Treat the file like a password. Asspp keeps it in memory until you forget it or the app quits."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请使用本机的远程配对文件和默认配置的 LocalDevVPN。请像保管密码一样保护此文件。Asspp 仅将它保留在内存中，直至您清除它或退出应用。"
+          }
+        }
+      }
+    },
+    "Update with This IPA" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update with This IPA"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用此 IPA 更新"
+          }
+        }
+      }
+    },
+    "Keep Asspp open. iOS checks the original IPA’s signature and license. Asspp never removes or re-signs the installed app." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep Asspp open. iOS checks the original IPA’s signature and license. Asspp never removes or re-signs the installed app."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请保持 Asspp 打开。iOS 会检查原始 IPA 的签名和许可。Asspp 不会删除或重新签名已安装的应用。"
+          }
+        }
+      }
+    },
+    "Open in App Store" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open in App Store"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 App Store 中打开"
+          }
+        }
+      }
+    },
+    "For the latest release, tap Update in the App Store if available. This uses the device’s App Store account." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For the latest release, tap Update in the App Store if available. This uses the device’s App Store account."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "若 App Store 中有可用更新，请轻点“更新”获取最新版。这将使用设备上的 App Store 账户。"
+          }
+        }
+      }
+    },
+    "You can also transfer this IPA to a Mac and install it on the connected device with Apple Configurator." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can also transfer this IPA to a Mac and install it on the connected device with Apple Configurator."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "您也可以将此 IPA 传输到 Mac，然后使用 Apple Configurator 在连接的设备上安装。"
+          }
+        }
+      }
+    },
+    "Connecting to This Device…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecting to This Device…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在连接本机…"
+          }
+        }
+      }
+    },
+    "Checking Installed Version…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking Installed Version…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在检查已安装的版本…"
+          }
+        }
+      }
+    },
+    "Transferring IPA…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transferring IPA…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在传输 IPA…"
+          }
+        }
+      }
+    },
+    "Updating Installed App…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updating Installed App…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在更新已安装的应用…"
+          }
+        }
+      }
+    },
+    "Verifying Installed Build…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifying Installed Build…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在验证已安装的构建版本…"
+          }
+        }
+      }
+    },
+    "Update Verified" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update Verified"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已确认更新成功"
+          }
+        }
+      }
+    },
+    "Install via OTA" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Install via OTA"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通过 OTA 安装"
+          }
+        }
+      }
+    },
+    "Use Update Installed App for an existing app. Install via OTA starts a new installation." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use Update Installed App for an existing app. Install via OTA starts a new installation."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如已安装此应用，请选择“更新已安装的应用”。“通过 OTA 安装”将开始新安装。"
+          }
+        }
+      }
+    },
+    "iOS received the manifest. Waiting for the IPA request…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS received the manifest. Waiting for the IPA request…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS 已收到安装清单。正在等待 IPA 请求…"
+          }
+        }
+      }
+    },
+    "If iOS says this bundle ID is already installed, keep the existing app and use Update Installed App." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If iOS says this bundle ID is already installed, keep the existing app and use Update Installed App."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "若 iOS 提示已安装相同软件包 ID 的应用，请保留原应用并选择“更新已安装的应用”。"
+          }
+        }
+      }
+    },
+    "Done" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完成"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

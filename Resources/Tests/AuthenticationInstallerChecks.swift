@@ -64,6 +64,7 @@ struct AuthenticationInstallerChecks {
         precondition(offlinePayload["PayloadContent"] as? Data == root)
         precondition(!String(data: offlineProfile, encoding: .utf8)!.contains("PRIVATE KEY"))
         if CommandLine.arguments.count == 2 {
+            try checkIPAUpdates(in: URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true))
             try checkOfflineChain(directory: URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true))
         }
         precondition(!String(data: profile, encoding: .utf8)!.contains("PRIVATE KEY"))

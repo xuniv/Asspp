@@ -11,7 +11,7 @@ BUILD_PRODUCT="Asspp.app"
 
 cd "$SRCROOT"
 
-
+bash Resources/Scripts/prepare.device.runtime.sh
 
 # Generate Developer.xcconfig for CI (codesign completely disabled)
 cat >"$SRCROOT/Configuration/Developer.xcconfig" <<'EOF'

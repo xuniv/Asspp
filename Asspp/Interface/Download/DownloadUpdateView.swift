@@ -59,6 +59,11 @@ struct DownloadUpdateView: View {
                 if let transfer {
                     ProgressView(value: transfer.state.percent)
                     Text(transfer.hint)
+                    #if os(iOS)
+                        if transfer.completed, transfer.package.entityType != .appleTV {
+                            IPAUpdateButton(package: transfer.displayPackage, file: transfer.targetLocation, country: transfer.storefront)
+                        }
+                    #endif
                     if [.failed, .paused].contains(transfer.state.status) {
                         Button("Download Latest", systemImage: "arrow.down.circle") {
                             if let result { Task { await download(result.package) } }

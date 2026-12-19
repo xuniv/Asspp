@@ -71,6 +71,9 @@ struct PackageView: View {
                 #endif
                 #if os(iOS)
                     Section {
+                        if archive.entityType != .appleTV {
+                            IPAUpdateButton(package: archive, file: url, country: pkg.storefront)
+                        }
                         AsyncButton {
                             do {
                                 error = ""
@@ -80,7 +83,7 @@ struct PackageView: View {
                                 throw error
                             }
                         } label: {
-                            Text("Install")
+                            Text("Install via OTA")
                         }
                         .disabledWhenLoading()
                         .sheet(item: $installer) {
@@ -103,7 +106,7 @@ struct PackageView: View {
                         Text("Control")
                     } footer: {
                         if error.isEmpty {
-                            Text("Direct install may have limitations that cannot be bypassed. Use AirDrop if possible on another device.")
+                            Text("Use Update Installed App for an existing app. Install via OTA starts a new installation.")
                         } else {
                             Text(error)
                                 .foregroundStyle(.red)

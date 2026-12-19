@@ -91,7 +91,7 @@ Copyright © 2025 Lakr Aream. All Rights Reserved.
 
 ## Fork fixes: authentication, certificates, and IPA import
 
-See [4.2.3 release notes](Resources/ReleaseNotes.md) for the authentication retry strategy, temporary **Import IPA** page, and iOS CA setup. In particular, installing the CA profile and enabling **full trust** are separate iOS steps. Asspp checks system trust before launching OTA installation and never disables TLS verification.
+For a new install via OTA, installing the CA profile and enabling **full trust** are separate iOS steps. Asspp checks system trust before launching OTA installation and never disables TLS verification.
 
 The fork keeps only build, protocol/installer checks, and unsigned release workflows. Unsigned artifacts contain no personal signing team or provisioning profile. The bundled local TLS leaf key is required for the on-device HTTPS server; no CA private key is included.
 
@@ -100,6 +100,16 @@ The fork keeps only build, protocol/installer checks, and unsigned release workf
 
 This fork runs the pinned modern ipatool implementation as a native library with an ARM64 interpreter. Authentication, machine provisioning and Store downloads execute on the device, on a background queue. No hosted authentication server, jailbreak or native JIT entitlement is required. Account state stays in Keychain, and packaged public Apple images are hash-verified before use. Sign in to existing accounts again after upgrading from the legacy protocol.
 
-Builds require `bash Resources/Scripts/prepare.store.runtime.sh` before Xcode. The script pins the shared runtime's exact source revision and prepares `NativeRuntime/AssppStoreRuntime.xcframework` plus the public images in `StoreRuntime.bundle/assets`. CI runs actual guests through the native C ABI on macOS and the iOS simulator before packaging the unsigned app.
+Builds require `bash Resources/Scripts/prepare.store.runtime.sh` before Xcode. For iOS, also run `bash Resources/Scripts/prepare.device.runtime.sh` to verify and prepare the static [idevice](https://github.com/jkcoxson/idevice/releases/tag/v0.1.68) libraries. The unsigned iOS release script runs this second step automatically. The Store preparation script pins the shared runtime's exact source revision and prepares `NativeRuntime/AssppStoreRuntime.xcframework` plus the public images in `StoreRuntime.bundle/assets`. CI runs actual guests through the native C ABI on macOS and the iOS simulator before packaging the unsigned app.
 
 The normal IPA includes the app's localizations. `Asspp-AltStore.ipa` is an English-only variant for https://xuniv.github.io/alt/source.json and passes that source's existing publication gate. Installing App Store IPAs through the local OTA installer requires installing its CA profile and enabling full certificate trust in iOS Settings.
+
+## Updating an app on this iPhone or iPad
+
+OTA asks iOS to install through a manifest. If iOS rejects the request because an app with the same bundle ID already exists, keep the existing app. Retrying the certificate setup will not resolve that conflict.
+
+1. In Downloads, open the newer IPA and choose **Update Installed App**. This action is also available after **Download Latest** completes and for imported IPAs.
+2. On iOS 17.4 or later, choose the [remote pairing file for this device](https://github.com/claration/Impactor#pairing-file) and connect [LocalDevVPN](https://github.com/jkcoxson/LocalDevVPN#download) using its default settings. Protect the file like a password. Asspp holds a copy in memory until you choose **Forget Pairing File** or quit. It does not send it to a server.
+3. Choose **Update with This IPA** and keep Asspp open. Asspp checks that the target app is installed and the IPA is newer, transfers it in 1 MiB chunks through the local tunnel, requests an in-place upgrade, and checks the installed build. Free space for a staging copy is required. iOS verifies the signature and any required license.
+
+LocalDevVPN is no longer available to new App Store users. If you do not have it, use **Open in App Store** for eligible updates, or share the original IPA to a Mac and use Apple Configurator on the connected device. Back up important data before updating.

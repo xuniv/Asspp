@@ -147,3 +147,10 @@ Foundation/ApplePackage/
 *.sidb
 *.sids
 *.decrypted.*
+
+# Downloaded iOS device support and personal pairing records.
+/DeviceRuntime/
+*.mobiledevicepairing
+*.idevicepairing
+*.mobilepairing
+pairingFile.plist

@@ -49,7 +49,8 @@ struct ImportIPAView: View {
                     Text(item.package.software.version)
                     Text(ByteCountFormatter.string(fromByteCount: item.size, countStyle: .file))
                     #if os(iOS)
-                        Button("Install") {
+                        IPAUpdateButton(package: item.package, file: item.url)
+                        Button("Install via OTA") {
                             Task {
                                 do { error = nil; installer = try await Installer(archive: item.package, path: item.url) }
                                 catch { self.error = error.localizedDescription }

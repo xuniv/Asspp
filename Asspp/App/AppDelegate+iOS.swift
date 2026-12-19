@@ -23,7 +23,7 @@
         private func observeDownloadCount() {
             withObservationTracking {
                 let count = Downloads.this.runningTaskCount
-                UIApplication.shared.isIdleTimerDisabled = count > 0
+                UIApplication.shared.isIdleTimerDisabled = count > 0 || UpdatePairing.shared.running
                 BackgroundAudioPlayer.shared.setActive(count > 0)
             } onChange: {
                 Task { @MainActor in

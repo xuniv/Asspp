@@ -19,13 +19,15 @@ class Installer: Identifiable, @unchecked Sendable {
     @ObservationIgnored let app: Application
     @ObservationIgnored let host: InstallationHost
     @ObservationIgnored let archive: AppStore.AppPackage
+    @ObservationIgnored let packagePath: URL
+    @ObservationIgnored let build: String
     @ObservationIgnored let port = Int.random(in: 4000 ... 8000)
     @ObservationIgnored private let shutdownLock = NSLock()
     @ObservationIgnored private var shuttingDown = false
 
     enum Status {
         case ready
-        case sendingManifest
+        case waitingForPayload
         case sendingPayload
         case completed(Result<Void, Error>)
         case broken(Error)
@@ -37,13 +39,10 @@ class Installer: Identifiable, @unchecked Sendable {
     init(archive: AppStore.AppPackage, path packagePath: URL) async throws {
         let id: UUID = .init()
         self.id = id
-        let metadata = try StorePackageValidator.importedPackage(at: packagePath)
-        guard metadata.software.bundleID == archive.software.bundleID else { throw InstallationError.invalidIPA }
-        var installationArchive = archive
-        // OTA metadata needs CFBundleVersion from the IPA, not the App Store's
-        // marketing version. This also rejects a mismatched/non-iOS package.
-        installationArchive.software.version = metadata.software.version
-        self.archive = installationArchive
+        self.packagePath = packagePath
+        self.archive = archive
+        // Keep the user-facing version separate from the manifest's CFBundleVersion.
+        build = try StorePackageValidator.installMetadata(at: packagePath, bundleID: archive.software.bundleID).build
         host = InstallationHost.selected
         app = try await Self.setupApp(port: port, tls: Self.setupTLS(host: host))
         logger.info("Installer app setup completed for ID: \(id)")
@@ -59,19 +58,19 @@ class Installer: Identifiable, @unchecked Sendable {
                     "Content-Type": "text/html",
                 ], body: .init(string: indexHtml))
             case plistEndpoint.path:
-                await MainActor.run { self.status = .sendingManifest }
+                await MainActor.run {
+                    if case .ready = self.status { self.status = .waitingForPayload }
+                }
                 logger.info("sending manifest for installer id: \(self.id)")
                 return Response(status: .ok, version: req.version, headers: [
                     "Content-Type": "text/xml",
                 ], body: .init(data: installManifestData))
             case displayImageSmallEndpoint.path:
-                await MainActor.run { self.status = .sendingManifest }
                 logger.info("sending small display image for installer id: \(self.id)")
                 return Response(status: .ok, version: req.version, headers: [
                     "Content-Type": "image/png",
                 ], body: .init(data: displayImageSmallData))
             case displayImageLargeEndpoint.path:
-                await MainActor.run { self.status = .sendingManifest }
                 logger.info("sending large display image for installer id: \(self.id)")
                 return Response(status: .ok, version: req.version, headers: [
                     "Content-Type": "image/png",

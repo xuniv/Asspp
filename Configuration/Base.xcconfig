@@ -24,9 +24,15 @@ ASSPP_NATIVE_SLICE[sdk=iphonesimulator*] = ios-arm64-simulator
 ASSPP_NATIVE_ROOT = $(SRCROOT)/NativeRuntime/AssppStoreRuntime.xcframework/$(ASSPP_NATIVE_SLICE)
 HEADER_SEARCH_PATHS = $(inherited) "$(ASSPP_NATIVE_ROOT)/Headers"
 SWIFT_OBJC_BRIDGING_HEADER = $(SRCROOT)/Asspp/Backend/StoreRuntime/Asspp-Bridging-Header.h
+// Static iOS device services. No framework or pairing file is bundled.
+ASSPP_DEVICE_SLICE[sdk=iphoneos*] = ios-arm64
+ASSPP_DEVICE_SLICE[sdk=iphonesimulator*] = ios-arm64_x86_64-simulator
+ASSPP_DEVICE_ROOT = $(SRCROOT)/DeviceRuntime/$(ASSPP_DEVICE_SLICE)
+SWIFT_INCLUDE_PATHS[sdk=iphone*] = $(inherited) "$(ASSPP_DEVICE_ROOT)/Headers"
+ASSPP_DEVICE_FLAGS[sdk=iphone*] = "$(ASSPP_DEVICE_ROOT)/libidevice.a"
 // Unicorn symbols are resolved through dlsym; force-load and export the static
 // archive so dead stripping cannot discard those entry points.
-OTHER_LDFLAGS = $(inherited) -Wl,-force_load,"$(ASSPP_NATIVE_ROOT)/libAssppStoreRuntime.a" -Wl,-export_dynamic -lresolv -lz -framework Security -framework CoreFoundation
+OTHER_LDFLAGS = $(inherited) $(ASSPP_DEVICE_FLAGS) -Wl,-force_load,"$(ASSPP_NATIVE_ROOT)/libAssppStoreRuntime.a" -Wl,-export_dynamic -lresolv -lz -framework Security -framework CoreFoundation
 
 // MARK: - Supported Platforms
 

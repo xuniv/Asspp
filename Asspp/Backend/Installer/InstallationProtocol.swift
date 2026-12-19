@@ -31,10 +31,11 @@ enum InstallationProtocol {
     static let hostname = InstallationHost.legacy.rawValue
     static let profilePath = "/Asspp-Local-Installation.mobileconfig"
 
-    struct ImportedMetadata {
+    struct ImportedMetadata: Sendable {
         let bundleID: String
         let name: String
         let build: String
+        let version: String?
     }
 
     static func importedMetadata(_ info: [String: Any]) throws -> ImportedMetadata {
@@ -48,7 +49,10 @@ enum InstallationProtocol {
               let build = text("CFBundleVersion", limit: 128) ?? text("CFBundleShortVersionString", limit: 128),
               (info["CFBundleSupportedPlatforms"] as? [String] ?? []).contains("iPhoneOS") || (info["DTPlatformName"] as? String)?.lowercased() == "iphoneos"
         else { throw InstallationError.invalidIPA }
-        return ImportedMetadata(bundleID: bundleID, name: text("CFBundleDisplayName") ?? text("CFBundleName") ?? bundleID, build: build)
+        return ImportedMetadata(
+            bundleID: bundleID, name: text("CFBundleDisplayName") ?? text("CFBundleName") ?? bundleID,
+            build: build, version: text("CFBundleShortVersionString", limit: 128),
+        )
     }
 
     static func endpoint(port: Int, path: String, host: InstallationHost = .legacy) -> URL {

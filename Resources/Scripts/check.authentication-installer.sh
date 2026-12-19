@@ -9,6 +9,9 @@ swiftc Asspp/Backend/AppStore/StoreProtocol.swift \
     Asspp/Backend/Installer/InstallationProtocol.swift \
     Asspp/Backend/Installer/LocalCertificate.swift \
     Asspp/Backend/Installer/OfflineInstallationIdentity.swift \
+    Asspp/Backend/Downloader/DownloadVersion.swift \
+    Asspp/Backend/Installer/IPAUpdate.swift \
+    Resources/Tests/IPAUpdateChecks.swift \
     Resources/Tests/AuthenticationInstallerChecks.swift -o "$check_dir/checks"
 "$check_dir/checks" "$check_dir"
 # Check the actual bundled chain, hostname, expiry, EKU and leaf/private-key pair.
@@ -25,8 +28,10 @@ if [ "$(uname -s)" = Darwin ]; then
         Asspp/Backend/AppStore/StoreAuthenticator.swift \
         Asspp/Backend/StoreRuntime/StoreRuntime.swift \
         Asspp/Backend/Installer/InstallationProtocol.swift \
-    Asspp/Backend/Installer/LocalCertificate.swift \
-    Asspp/Backend/Installer/OfflineInstallationIdentity.swift \
+        Asspp/Backend/Installer/LocalCertificate.swift \
+        Asspp/Backend/Installer/OfflineInstallationIdentity.swift \
+        Asspp/Backend/Installer/IPAUpdate.swift \
+        Asspp/Interface/Download/IPAUpdateView.swift \
         Asspp/Interface/Download/ImportIPAView.swift \
         Asspp/Interface/Download/InstallerView.swift \
         Asspp/Backend/UnfairPlay/UnfairPlayRuntime.swift \

@@ -5,13 +5,14 @@
     struct InstallerView: View {
         @State var installer: Installer
         @State private var checking = false
+        @State private var started = false
         @State private var error: String?
         @Environment(\.openURL) private var openURL
 
         private var status: String {
             switch installer.status {
             case .ready: String(localized: "Ready To Install")
-            case .sendingManifest: String(localized: "Sending Manifest...")
+            case .waitingForPayload: String(localized: "iOS received the manifest. Waiting for the IPA request…")
             case .sendingPayload: String(localized: "Sending Payload...")
             case let .completed(result):
                 switch result {
@@ -33,6 +34,13 @@
                         Button("Retry Installation") { Task { await install() } }
                             .disabled(checking)
                     }
+                    if case .waitingForPayload = installer.status {
+                        Section {
+                            IPAUpdateButton(package: installer.archive, file: installer.packagePath)
+                        } footer: {
+                            Text("If iOS says this bundle ID is already installed, keep the existing app and use Update Installed App.")
+                        }
+                    }
                     Section {
                         Button("Install Certificate") {
                             Task {
@@ -49,13 +57,18 @@
                 }
                 .navigationTitle("Install")
             }
-            .task { await install() }
-            .onDisappear { installer.destroy() }
+            .task {
+                guard !started else { return }
+                started = true
+                await install()
+            }
         }
 
         @MainActor
         private func install() async {
             guard !checking else { return }
+            if case .sendingPayload = installer.status { return }
+            installer.status = .ready
             checking = true
             error = nil
             defer { checking = false }

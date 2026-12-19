@@ -47,6 +47,8 @@ def check(archive):
                 content = None
                 if path.is_absolute() or ".." in path.parts:
                     raise ValueError("unsafe archive path")
+                if path.suffix.lower() in {".mobiledevicepairing", ".mobilepairing", ".idevicepairing"} or path.name.lower() == "pairingfile.plist":
+                    raise ValueError("archive contains a device pairing file")
                 if path.suffix.lower() in {".mobileprovision", ".provisionprofile", ".p12", ".p8"}:
                     raise ValueError("archive contains provisioning or signing assets")
                 if path.name in {"Developer.xcconfig", "rootCA-key.pem", "OfflineIdentity.plist"}:
@@ -63,6 +65,8 @@ def check(archive):
                 if not item.is_dir():
                     if content is None:
                         content = package.read(item)
+                    if path.suffix.lower() == ".plist" and all(key in content for key in (b"public_key", b"private_key", b"identifier")):
+                        raise ValueError("archive contains remote pairing data")
                     if re.search(rb"/Users/(?!runner(?:admin)?/|Shared/)[A-Za-z0-9._-]+/", content):
                         raise ValueError("archive contains a personal home directory path")
             package.extractall(root)

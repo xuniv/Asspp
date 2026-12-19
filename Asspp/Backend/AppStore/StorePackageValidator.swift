@@ -16,11 +16,20 @@ enum StorePackageValidator {
         let metadata = try InstallationProtocol.importedMetadata(info)
         return .init(software: .init(
             id: 0, bundleID: metadata.bundleID, name: metadata.name,
-            version: metadata.build, artistName: "", sellerName: "", description: "",
+            version: metadata.version ?? metadata.build, artistName: "", sellerName: "", description: "",
             averageUserRating: 0, userRatingCount: 0, artworkUrl: "", screenshotUrls: [],
             minimumOsVersion: info["MinimumOSVersion"] as? String ?? "", releaseDate: "",
             formattedPrice: "", primaryGenreName: "",
         ), entityType: .iPhone)
+    }
+
+    static func installMetadata(at url: URL, bundleID: String, requireBuild: Bool = false) throws -> InstallationProtocol.ImportedMetadata {
+        let info = try readInfo(at: url)
+        let metadata = try InstallationProtocol.importedMetadata(info)
+        guard metadata.bundleID == bundleID, !requireBuild || info["CFBundleVersion"] as? String == metadata.build else {
+            throw InstallationError.invalidIPA
+        }
+        return metadata
     }
 
     static func marketingVersion(at url: URL) throws -> String? {
