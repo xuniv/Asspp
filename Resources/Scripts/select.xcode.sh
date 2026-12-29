@@ -18,5 +18,9 @@ if not choices:
 print(max(choices)[1])
 PY
 )
-sudo xcode-select -s "$xcode_path"
+# Keep selection local to this job, including on a persistent build host.
+export DEVELOPER_DIR="$xcode_path/Contents/Developer"
+if [[ -n "${GITHUB_ENV:-}" ]]; then
+    printf 'DEVELOPER_DIR=%s\n' "$DEVELOPER_DIR" >> "$GITHUB_ENV"
+fi
 xcodebuild -version
