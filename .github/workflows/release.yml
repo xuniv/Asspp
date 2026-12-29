@@ -128,7 +128,11 @@ jobs:
   build:
     needs: preflight
     runs-on: ${{ fromJSON(needs.preflight.outputs.macos_runner) }}
-    timeout-minutes: 40
+    # An uncached Intel build and simulator run took just over 38 minutes.
+    timeout-minutes: ${{ needs.preflight.outputs.host_arch == 'arm64' && 40 || 45 }}
+    outputs:
+      ipa_sha256: ${{ steps.packages.outputs.ipa_sha256 }}
+      alt_sha256: ${{ steps.packages.outputs.alt_sha256 }}
     steps:
       - name: Confirm the selected host architecture
         id: host
@@ -216,12 +220,16 @@ jobs:
           bash Resources/Scripts/check.downloads.sh
           bash Resources/Scripts/check.authentication-installer.sh
       - name: Build and verify unsigned IPA packages
+        id: packages
         if: inputs.runtime_only != true
         run: |
           zsh Resources/Scripts/compile.release.mobile.ci.sh "$PWD" "$RUNNER_TEMP/Asspp.ipa"
           python3 Resources/Scripts/check.release.privacy.py "$RUNNER_TEMP/Asspp.ipa"
           python3 Resources/Scripts/prepare.alt.ipa.py "$RUNNER_TEMP/Asspp.ipa" "$RUNNER_TEMP/Asspp-AltStore.ipa"
           python3 Resources/Scripts/check.release.privacy.py "$RUNNER_TEMP/Asspp-AltStore.ipa"
+          ipa="$(shasum -a 256 "$RUNNER_TEMP/Asspp.ipa")"
+          alt="$(shasum -a 256 "$RUNNER_TEMP/Asspp-AltStore.ipa")"
+          printf 'ipa_sha256=%s\nalt_sha256=%s\n' "${ipa%% *}" "${alt%% *}" >> "$GITHUB_OUTPUT"
       - name: Check native iOS runtime before publishing the application
         env:
           SIMCTL_CHILD_ASS_RUNTIME_LIVE_APPLE: '1'
@@ -254,10 +262,20 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: verified-unsigned-ios
-          path: release
+      - name: Download and match both IPAs to the verified build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IPA_SHA256: ${{ needs.build.outputs.ipa_sha256 }}
+          ALT_SHA256: ${{ needs.build.outputs.alt_sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$IPA_SHA256" =~ ^[a-f0-9]{64}$ && "$ALT_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name verified-unsigned-ios --dir release
+          cd release
+          for ipa in Asspp.ipa Asspp-AltStore.ipa; do
+            [[ -f "$ipa" && ! -L "$ipa" ]]
+          done
+          printf '%s  Asspp.ipa\n%s  Asspp-AltStore.ipa\n' "$IPA_SHA256" "$ALT_SHA256" | sha256sum --check --strict
       - name: Publish the same checked packages without rebuilding
         env:
           GH_TOKEN: ${{ github.token }}
