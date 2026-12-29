@@ -16,6 +16,10 @@ extension AppStore {
 
         var account: ApplePackage.Account
 
+        var storefront: String? {
+            ApplePackage.Configuration.countryCode(for: DownloadTarget.storefrontID(account.store))?.uppercased()
+        }
+
         init(account: ApplePackage.Account) {
             self.account = account
         }

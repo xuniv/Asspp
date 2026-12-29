@@ -69,12 +69,17 @@
         }
 
         func markAppAsInstalled(package: AppStore.AppPackage, account: Account, to device: DeviceCTL.Device) {
-            installedApps[device.id, default: []].insert(InstalledAppInfo(
+            let user = AppStore.UserAccount(account: account)
+            // A device has only one installed copy of this bundle. Keep the
+            // account that supplied the most recent successful installation.
+            var records = installedApps[device.id, default: []].filter { $0.id != package.id }
+            records.insert(InstalledAppInfo(
                 package: package,
                 storeID: account.store,
-                region: ApplePackage.Configuration.countryCode(for: account.store) ?? "--",
-                accountID: account.appleId,
+                region: user.storefront ?? "--",
+                accountID: user.id,
             ))
+            installedApps[device.id] = records
         }
 
         func loadApps(for device: DeviceCTL.Device, bundleID: String? = nil) async -> [DeviceCTL.App] {
@@ -137,10 +142,16 @@
         }
 
         private func _checkForUpdate(_ app: InstalledApp, for device: DeviceCTL.Device, process: Process) async throws {
+            let country = ApplePackage.Configuration.countryCode(for: DownloadTarget.storefrontID(app.info.storeID)) ?? app.info.region
+            let platform = app.info.package.entityType ?? .iPhone
             let latest = try await ApplePackage.Lookup.lookup(
                 bundleID: app.info.id,
-                countryCode: app.info.region,
+                countryCode: country,
+                entityType: platform,
             )
+            guard latest.bundleID.caseInsensitiveCompare(app.info.id) == .orderedSame,
+                  app.info.package.software.id <= 0 || latest.id == app.info.package.software.id
+            else { throw DownloadUpdateError.lookupFailed }
 
             guard latest.version.compare(app.info.package.software.version, options: [.numeric]) == .orderedDescending else {
                 logger.warning("\(app.info.id) is already the latest version")
@@ -152,27 +163,20 @@
                     ],
                 )
             }
+            // Older device records used appleId instead of UserAccount.id.
+            let accounts = await AppStore.this.eligibleAccounts(for: country)
+            let matches = accounts.filter { $0.id == app.info.accountID || $0.account.appleId == app.info.accountID }
+            guard !app.info.accountID.isEmpty, matches.count == 1, let account = matches.first else {
+                throw DownloadUpdateError.accountUnavailable
+            }
             var updatedApp = app.info
-            updatedApp.package = .init(software: latest)
-            var request = await Downloads.this.downloadRequest(forArchive: updatedApp.package)
-            if request == nil {
-                try await Downloads.this.startDownload(for: updatedApp.package, accountID: updatedApp.accountID)
-                try await Task.sleep(for: .seconds(1))
-                request = await Downloads.this.downloadRequest(forArchive: updatedApp.package)
-            }
-            guard let request else {
-                logger.warning("failed to download \(updatedApp.id)")
-                throw NSError(
-                    domain: #function,
-                    code: 1,
-                    userInfo: [
-                        NSLocalizedDescriptionKey: "Download failed",
-                    ],
-                )
-            }
+            updatedApp.package = .init(software: latest, entityType: platform)
+            let request = try await Downloads.this.startDownload(
+                for: updatedApp.package, accountID: account.id, country: country, expectingLatest: true,
+            )
             app.state = .downloading(request)
             await request.waitForCompletion()
-            guard FileManager.default.fileExists(atPath: request.targetLocation.path) else {
+            guard request.fileSize != nil else {
                 logger.warning("failed to find the file after downloading \(updatedApp.id)")
                 throw NSError(
                     domain: #function,

@@ -15,7 +15,7 @@ struct DownloadView: View {
     @State private var expanded: Set<String> = []
 
     private var groups: [DownloadGroup] {
-        Dictionary(grouping: vm.manifests, by: DownloadUpdateKey.appKey)
+        Dictionary(grouping: vm.manifests, by: DownloadTarget.appKey)
             .map { key, manifests in
                 DownloadGroup(id: key, versions: manifests.sorted { a, b in
                     let comparison = DownloadVersion.compare(a.version, b.version)

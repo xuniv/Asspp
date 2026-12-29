@@ -30,16 +30,29 @@ struct SearchView: View {
     @State private var searchFocus = SearchFieldFocus.shared
     @State private var searchType = EntityType.iPhone
 
-    @State private var searching = false
+    private struct SearchInput: Equatable {
+        let term: String
+        let region: String
+        let entityType: EntityType
+    }
+
+    private struct SearchRequest {
+        let id = UUID()
+        let input: SearchInput
+    }
+
+    private var searchInput: SearchInput {
+        SearchInput(term: searchKey.trimmingCharacters(in: .whitespacesAndNewlines),
+                    region: searchRegion, entityType: searchType)
+    }
+
+    @State private var request: SearchRequest?
+    @State private var searchTask: Task<Void, Never>?
+    private var searching: Bool { searchTask != nil }
     let regionKeys = Array(ApplePackage.Configuration.storeFrontValues.keys.sorted())
 
     @State private var searchError: String?
-    #if DEBUG
-        @AppStorage("searchResults") // reduce API calls
-        var searchResult: [AppStore.AppPackage] = []
-    #else
-        @State private var searchResult: [AppStore.AppPackage] = []
-    #endif
+    @State private var searchResult: [AppStore.AppPackage] = []
 
     @State private var navigationPath = NavigationPath()
     @State private var vm = AppStore.this
@@ -72,9 +85,6 @@ struct SearchView: View {
         } label: {
             Label("Type", systemImage: searchType.iconName)
         }
-        .onChange(of: searchType) { _, _ in
-            searchResult = []
-        }
     }
 
     var possibleRegionKeys: [String] {
@@ -106,9 +116,6 @@ struct SearchView: View {
         } label: {
             Label(searchRegion, systemImage: "globe")
         }
-        .onChange(of: searchRegion) { _, _ in
-            searchResult = []
-        }
     }
 
     @ToolbarContentBuilder
@@ -132,16 +139,16 @@ struct SearchView: View {
 
     var content: some View {
         Form {
-            if let searchError {
+            if request?.input == searchInput, let searchError {
                 Section {
                     Text(searchError)
                         .foregroundStyle(.red)
                 }
             }
-            if searching || !searchResult.isEmpty {
+            if let input = request?.input, input == searchInput, searching || !searchResult.isEmpty {
                 Section(searching ? "Searching..." : "\(searchResult.count) Results") {
-                    ForEach(searchResult) { item in
-                        NavigationLink(value: ProductDestination(archive: item, region: searchRegion)) {
+                    ForEach(searchResult, id: \.software.id) { item in
+                        NavigationLink(value: ProductDestination(archive: item, region: input.region)) {
                             ArchivePreviewView(archive: item)
                         }
                     }
@@ -160,6 +167,13 @@ struct SearchView: View {
         }
         .animation(.spring, value: searchResult)
         .onAppear { consumePendingFocus() }
+        .onChange(of: searchInput) { _, input in
+            // A submit can arrive in the same update as the last edit.
+            if request?.input != input { resetSearch() }
+        }
+        .onDisappear {
+            if searching { resetSearch() }
+        }
         .onChange(of: searchFocus.pending) { _, isPending in
             if isPending {
                 consumePendingFocus()
@@ -188,40 +202,54 @@ struct SearchView: View {
         }
     }
 
-    func search() {
-        searchKeyFocused = false
-        searching = true
+    private func resetSearch() {
+        searchTask?.cancel()
+        searchTask = nil
+        request = nil
+        searchResult = []
         searchError = nil
-        logger.info("search: term=\(searchKey) region=\(searchRegion) type=\(searchType.rawValue)")
-        let entityType = searchType
-        Task {
+    }
+
+    private func isCurrent(_ submitted: SearchRequest) -> Bool {
+        !Task.isCancelled && request?.id == submitted.id && searchInput == submitted.input
+    }
+
+    private func search() {
+        searchKeyFocused = false
+        resetSearch()
+        let input = searchInput
+        guard !input.term.isEmpty else { return }
+        let submitted = SearchRequest(input: input)
+        request = submitted
+        searchTask = Task { @MainActor in
+            defer {
+                if request?.id == submitted.id { searchTask = nil }
+            }
+            guard isCurrent(submitted) else { return }
             do {
                 var result = try await ApplePackage.Searcher.search(
-                    term: searchKey,
-                    countryCode: searchRegion,
+                    term: input.term,
+                    countryCode: input.region,
                     limit: 32,
-                    entityType: entityType,
+                    entityType: input.entityType,
                 )
+                guard isCurrent(submitted) else { return }
                 if let app = try? await ApplePackage.Lookup.lookup(
-                    bundleID: searchKey,
-                    countryCode: searchRegion,
-                    entityType: entityType,
+                    bundleID: input.term,
+                    countryCode: input.region,
+                    entityType: input.entityType,
                 ) {
                     result.insert(app, at: 0)
                 }
-                logger.info("search completed: \(result.count) results for term=\(searchKey)")
-                await MainActor.run {
-                    searching = false
-                    searchResult = result.map { AppStore.AppPackage(software: $0, entityType: entityType) }
-                    searchError = nil
-                }
+                guard isCurrent(submitted) else { return }
+                var seen = Set<Int64>()
+                searchResult = result.filter { seen.insert($0.id).inserted }
+                    .map { AppStore.AppPackage(software: $0, entityType: input.entityType) }
+                logger.info("Search completed with \(searchResult.count) results")
             } catch {
-                logger.error("search failed: term=\(searchKey) error=\(error.localizedDescription)")
-                await MainActor.run {
-                    searching = false
-                    searchResult = []
-                    searchError = error.localizedDescription
-                }
+                guard isCurrent(submitted) else { return }
+                logger.error("Search failed")
+                searchError = error.localizedDescription
             }
         }
     }
@@ -299,28 +327,6 @@ extension SearchView {
             default:
                 .toolbar
             }
-        }
-    }
-#endif
-
-#if DEBUG
-    private typealias AppPackages = [AppStore.AppPackage]
-    extension AppPackages: @retroactive RawRepresentable {
-        public init?(rawValue: String) {
-            guard
-                let data = rawValue.data(using: .utf8),
-                let decoded = try? JSONDecoder().decode([AppStore.AppPackage].self, from: data)
-            else { return nil }
-
-            self = decoded
-        }
-
-        public var rawValue: String {
-            guard let data = try? JSONEncoder().encode(self),
-                  let rawValue = String(data: data, encoding: .utf8)
-            else { return "" }
-
-            return rawValue
         }
     }
 #endif

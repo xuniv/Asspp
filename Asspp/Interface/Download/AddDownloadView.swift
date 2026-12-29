@@ -53,7 +53,7 @@ struct AddDownloadView: View {
                 Picker("Account", selection: $selection) {
                     ForEach(avm.accounts) { account in
                         Text(account.account.email)
-                            .id(account.id)
+                            .tag(account.id)
                     }
                 }
                 .pickerStyle(.menu)
@@ -70,10 +70,17 @@ struct AddDownloadView: View {
                     guard let account else { return }
                     searchKeyFocused = false
                     do {
-                        guard let countryCode = ApplePackage.Configuration.countryCode(for: account.account.store) else { return }
-                        let software = try await ApplePackage.Lookup.lookup(bundleID: bundleID, countryCode: countryCode)
-                        let appPackage = AppStore.AppPackage(software: software)
-                        try await dvm.startDownload(for: appPackage, accountID: account.id)
+                        guard let country = account.storefront else { throw DownloadUpdateError.unknownStorefront }
+                        let platform = searchType
+                        let identifier = bundleID.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let software = try await ApplePackage.Lookup.lookup(
+                            bundleID: identifier, countryCode: country, entityType: platform,
+                        )
+                        guard software.bundleID.caseInsensitiveCompare(identifier) == .orderedSame else {
+                            throw DownloadUpdateError.lookupFailed
+                        }
+                        let appPackage = AppStore.AppPackage(software: software, entityType: platform)
+                        try await dvm.startDownload(for: appPackage, accountID: account.id, country: country)
                         hint = String(localized: "Download Requested")
                         hintIsError = false
                     } catch {
@@ -85,7 +92,7 @@ struct AddDownloadView: View {
                     Text("Request Download")
                 }
                 .disabledWhenLoading()
-                .disabled(bundleID.isEmpty)
+                .disabled(bundleID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .disabled(account == nil)
             } footer: {
                 if hint.isEmpty {

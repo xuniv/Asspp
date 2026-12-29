@@ -31,7 +31,7 @@ struct ProductView: View {
     }
 
     var account: AppStore.UserAccount? {
-        vm.accounts.first { $0.id == selection }
+        eligibleAccounts.first { $0.id == selection }
     }
 
     @State private var selection: AppStore.UserAccount.ID = .init()
@@ -74,7 +74,7 @@ struct ProductView: View {
         }
         .formStyle(.grouped)
         .onAppear {
-            selection = eligibleAccounts.first?.id ?? .init()
+            if account == nil { selection = eligibleAccounts.first?.id ?? .init() }
         }
         .navigationDestination(for: PackageManifest.self) { manifest in
             PackageView(pkg: manifest)
@@ -126,7 +126,7 @@ struct ProductView: View {
                 // Build the archive lazily: constructing it eagerly here runs
                 // two synchronous file reads + a JSON decode on every body
                 // evaluation, even before the user navigates.
-                LazyView(ProductHistoryView(vm: AppPackageArchive(accountID: selection, region: region, package: archive.package)))
+                LazyView(ProductHistoryView(vm: AppPackageArchive(accountID: account?.id, region: region, package: archive.package)))
             } label: {
                 let badgeText = archive.releaseDate.flatMap { date in
                     Text(date.formatted(.relative(presentation: .numeric)))
@@ -135,6 +135,7 @@ struct ProductView: View {
                 Text("Version \(archive.package.software.version)")
                     .badge(badgeText)
             }
+            .disabled(account == nil)
         } header: {
             Text("Package")
         }
@@ -201,7 +202,7 @@ struct ProductView: View {
             Picker("Account", selection: $selection) {
                 ForEach(eligibleAccounts) { account in
                     Text(account.account.email)
-                        .id(account.id)
+                        .tag(account.id)
                 }
             }
             .pickerStyle(.menu)
@@ -215,7 +216,7 @@ struct ProductView: View {
 
     var buttons: some View {
         Section {
-            if let req = dvm.downloadRequest(forArchive: archive.package) {
+            if let account, let req = dvm.downloadRequest(forArchive: archive.package, accountID: account.id, country: region) {
                 NavigationLink(value: req) {
                     Text("Show Download")
                 }
@@ -223,11 +224,9 @@ struct ProductView: View {
                 AsyncButton {
                     guard let account else { return }
                     do {
-                        try await dvm.startDownload(for: archive.package, accountID: account.id)
+                        let request = try await dvm.startDownload(for: archive.package, accountID: account.id, country: region)
                         hint = Hint(message: String(localized: "Download Requested"), color: nil)
-                        if let req = dvm.downloadRequest(forArchive: archive.package) {
-                            navigationPath.append(req)
-                        }
+                        navigationPath.append(request)
                     } catch {
                         if case ApplePackageError.licenseRequired = error, archive.package.software.price == 0 {
                             showLicenseAlert = true

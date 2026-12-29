@@ -6,7 +6,55 @@ import Foundation
 
 @main
 struct DownloadProtocolChecks {
+    static func checkDownloadReuse() throws {
+        func target(
+            account: String = "a", country: String? = "KR", platform: String = "iPhone",
+            app: Int64 = 123, bundle: String = "example.app",
+        ) -> DownloadTarget {
+            DownloadTarget(accountID: account, country: country, platform: platform, appID: app, bundleID: bundle)
+        }
+        precondition(DownloadTarget.storefrontID(" 143466-19,29 ") == "143466")
+        precondition(DownloadTarget.storefrontID("143441") == "143441")
+        precondition(target(country: "kr", bundle: "Example.App") == target())
+        precondition(Set([
+            target(), target(account: "b"), target(country: "US"), target(country: nil),
+            target(platform: "iPad"), target(platform: "AppleTV"), target(app: 456), target(bundle: "example.other"),
+        ]).count == 8)
+
+        func matches(_ version: String, id: String? = nil, requestedID: String? = nil, latest: Bool = false) -> Bool {
+            DownloadVersion.matches(
+                version: version, externalID: id, requestedVersion: "2.0", requestedID: requestedID, expectingLatest: latest,
+            )
+        }
+        precondition(matches("2.0"))
+        precondition(!matches("1.0") && !matches("1.0", latest: true))
+        precondition(!matches("3.0") && matches("3.0", latest: true))
+        precondition(matches("2.0", id: "123", requestedID: "123"))
+        precondition(!matches("2.0", id: "123", requestedID: "124"))
+        precondition(!matches("2.0", id: "123") && !matches("2.0", requestedID: "123"))
+
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("package.ipa")
+        precondition(DownloadTarget.fileSize(at: folder) == nil && DownloadTarget.fileSize(at: file) == nil)
+        try Data().write(to: file)
+        precondition(DownloadTarget.fileSize(at: file) == nil)
+        try Data([1, 2, 3]).write(to: file)
+        precondition(DownloadTarget.fileSize(at: file) == 3)
+        try FileManager.default.removeItem(at: file)
+        precondition(DownloadTarget.fileSize(at: file) == nil)
+
+        let ids = DownloadVersion.uniqueIDs(["6", "5", "", "4", " 5 ", "3", "2", "1"])
+        precondition(ids == ["6", "5", "4", "3", "2", "1"])
+        // An older build was opened manually. A removed build is still cached.
+        precondition(DownloadVersion.nextIDs(ids, loaded: ["6", "5", "4", "2", "0"], count: 3) == ["3", "1"])
+        precondition(DownloadVersion.nextIDs(ids, loaded: [], count: 2) == ["6", "5"])
+        precondition(DownloadVersion.nextIDs(ids, loaded: Set(ids), count: 2).isEmpty)
+    }
+
     static func main() async throws {
+        try checkDownloadReuse()
         try checkIPADocuments()
         try checkDecryptedExport()
 

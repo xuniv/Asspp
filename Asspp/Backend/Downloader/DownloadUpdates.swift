@@ -16,15 +16,14 @@ enum DownloadUpdateError: LocalizedError {
     }
 }
 
-struct DownloadUpdateKey: Hashable {
-    let app: String
-    let country: String?
-    let platform: EntityType
-
+extension DownloadTarget {
     init(_ manifest: PackageManifest) {
-        app = Self.appKey(manifest)
-        country = manifest.storefront
-        platform = manifest.package.entityType ?? .iPhone
+        self.init(package: manifest.package, accountID: manifest.account.id, country: manifest.storefront)
+    }
+
+    init(package: AppStore.AppPackage, accountID: String, country: String?) {
+        self.init(accountID: accountID, country: country, platform: (package.entityType ?? .iPhone).rawValue,
+                  appID: package.software.id, bundleID: package.software.bundleID)
     }
 
     static func appKey(_ manifest: PackageManifest) -> String {
@@ -50,7 +49,7 @@ final class DownloadUpdates {
         var canceled = false
     }
 
-    private(set) var results: [DownloadUpdateKey: Result] = [:]
+    private(set) var results: [DownloadTarget: Result] = [:]
     private(set) var batch: Batch?
     private(set) var currentTransfer: PackageManifest?
     private(set) var operation: Task<Void, Never>?
@@ -58,23 +57,24 @@ final class DownloadUpdates {
     var isRunning: Bool { operation != nil }
 
     func available(for manifest: PackageManifest) -> AppStore.AppPackage? {
-        guard manifest.completed, let result = results[DownloadUpdateKey(manifest)],
+        guard manifest.completed, let result = results[DownloadTarget(manifest)],
               DownloadVersion.compare(result.package.software.version, manifest.version) == .orderedDescending else { return nil }
         return result.package
     }
 
     func check(_ manifest: PackageManifest) async throws -> Result {
         await manifest.resolveDownloadedVersion()
-        let key = DownloadUpdateKey(manifest)
+        let key = DownloadTarget(manifest)
         guard let country = key.country else { throw DownloadUpdateError.unknownStorefront }
         do {
             let original = manifest.package.software
-            let software = try await Lookup.lookup(bundleID: original.bundleID, countryCode: country, entityType: key.platform)
+            let platform = manifest.package.entityType ?? .iPhone
+            let software = try await Lookup.lookup(bundleID: original.bundleID, countryCode: country, entityType: platform)
             guard !software.version.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   software.bundleID.caseInsensitiveCompare(original.bundleID) == .orderedSame,
                   original.id <= 0 || software.id == original.id else { throw DownloadUpdateError.lookupFailed }
             try Task.checkCancellation()
-            let result = Result(package: .init(software: software, entityType: key.platform))
+            let result = Result(package: .init(software: software, entityType: platform))
             results[key] = result
             return result
         } catch is CancellationError {
@@ -87,24 +87,15 @@ final class DownloadUpdates {
     }
 
     func downloadLatest(from manifest: PackageManifest, package: AppStore.AppPackage) async throws -> PackageManifest {
-        let key = DownloadUpdateKey(manifest)
-        guard let country = key.country,
-              AppStore.this.eligibleAccounts(for: country).contains(where: { $0.id == manifest.account.id })
-        else { throw DownloadUpdateError.accountUnavailable }
-        if let existing = Downloads.this.manifests.first(where: {
-            DownloadUpdateKey($0) == key && $0.account.id == manifest.account.id
-                && DownloadVersion.compare($0.version, package.software.version) != .orderedAscending
-                && [.completed, .pending, .downloading, .paused].contains($0.state.status)
-        }) {
-            if existing.state.status == .paused { Downloads.this.resume(request: existing) }
-            return existing
-        }
-        return try await Downloads.this.startDownload(for: package, accountID: manifest.account.id, expectingLatest: true)
+        guard let country = manifest.storefront else { throw DownloadUpdateError.unknownStorefront }
+        return try await Downloads.this.startDownload(
+            for: package, accountID: manifest.account.id, country: country, expectingLatest: true,
+        )
     }
 
     func startBatch(download: Bool) {
         guard operation == nil else { return }
-        let groups = Dictionary(grouping: Downloads.this.manifests.filter { $0.fileSize != nil }, by: DownloadUpdateKey.init)
+        let groups = Dictionary(grouping: Downloads.this.manifests.filter { $0.fileSize != nil }, by: DownloadTarget.init)
         guard !groups.isEmpty else { return }
         batch = Batch(total: groups.count, downloadsUpdates: download)
         operation = Task {

@@ -51,8 +51,8 @@ class AppPackageArchive {
     }
 
     var isVersionItemsFullyLoaded: Bool {
-        assert(versionItems.count <= versionIdentifiers.count)
-        return versionItems.count == versionIdentifiers.count
+        let loaded = versionItems
+        return versionIdentifiers.allSatisfy { loaded[$0] != nil }
     }
 
     var error: String?
@@ -64,8 +64,8 @@ class AppPackageArchive {
         self.region = region
         self.package = package
 
-        let packageIdentifier = [package.id, package.software.bundleID.lowercased(), region, (package.entityType ?? .iPhone).rawValue]
-            .joined()
+        let packageIdentifier = [String(package.software.id), package.software.bundleID, region, (package.entityType ?? .iPhone).rawValue]
+            .joined(separator: ".")
             .lowercased()
         _versionItems = Persist(key: "\(packageIdentifier).versions", defaultValue: [:])
         _versionIdentifiers = Persist(key: "\(packageIdentifier).versionNumbers", defaultValue: [])
@@ -82,14 +82,7 @@ class AppPackageArchive {
         }
     }
 
-    func clearVersionItems() {
-        assert(!loading)
-        error = nil
-        versionIdentifiers = []
-        versionItems = [:]
-    }
-
-    func populateVersionIdentifiers(_ completion: (() async -> Void)? = nil) {
+    func populateVersionIdentifiers() {
         guard let accountIdentifier, !loading else { return }
         let requestedPackage = package
         loading = true
@@ -100,28 +93,38 @@ class AppPackageArchive {
                 let versions = try await AppStore.this.withAccount(id: accountIdentifier) { userAccount in
                     try await StoreDownloadService.versions(account: &userAccount.account, package: requestedPackage)
                 }
-                self.versionIdentifiers = versions.reversed()
+                // Keep the previous list on failed refreshes. Reuse metadata
+                // for builds still listed, including rows opened out of order.
+                let identifiers = DownloadVersion.uniqueIDs(versions.reversed())
+                let previous = self.versionItems
+                var retained: OrderedDictionary<VersionIdentifier, VersionMetadata> = [:]
+                for id in identifiers {
+                    if let metadata = previous[id] { retained[id] = metadata }
+                }
+                self.versionIdentifiers = identifiers
+                self.versionItems = retained
+                self.loading = false
+                self.populateNextVersionItems()
             } catch {
                 if case .licenseRequired = error as? ApplePackageError {
                     self.shouldDismiss = true
                 }
                 self.error = error.localizedDescription
+                self.loading = false
             }
-            self.loading = false
-            await completion?()
         }
     }
 
     func populateNextVersionItems(count: Int = 3) {
-        guard let accountIdentifier, !loading, !isVersionItemsFullyLoaded else { return }
+        guard let accountIdentifier, !loading else { return }
+        let missing = DownloadVersion.nextIDs(versionIdentifiers, loaded: Set(versionItems.keys), count: count)
+        guard !missing.isEmpty else { return }
         loading = true
         error = nil
 
         Task {
             do {
-                for _ in 0 ..< count where !self.isVersionItemsFullyLoaded {
-                    let nextIdx = self.versionItems.count
-                    let version = self.versionIdentifiers[nextIdx]
+                for version in missing {
                     let requestedPackage = self.package
 
                     let metadata = try await AppStore.this.withAccount(id: accountIdentifier) { userAccount in

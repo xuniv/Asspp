@@ -67,8 +67,24 @@ class Downloads {
         _manifests.save()
     }
 
-    func downloadRequest(forArchive archive: AppStore.AppPackage) -> PackageManifest? {
-        manifests.first { $0.package.id == archive.id && $0.package.externalVersionID == archive.externalVersionID }
+    func downloadRequest(
+        forArchive archive: AppStore.AppPackage, accountID: String, country: String, expectingLatest: Bool = false,
+    ) -> PackageManifest? {
+        let target = DownloadTarget(package: archive, accountID: accountID, country: country)
+        return manifests.reversed().first { request in
+            guard request.package.software.id == target.appID,
+                  DownloadTarget(request) == target,
+                  DownloadVersion.matches(
+                      version: request.version, externalID: request.package.externalVersionID,
+                      requestedVersion: archive.software.version, requestedID: archive.externalVersionID,
+                      expectingLatest: expectingLatest,
+                  ) else { return false }
+            switch request.state.status {
+            case .completed: return request.fileSize != nil
+            case .pending, .downloading, .paused: return true
+            case .failed: return false
+            }
+        }
     }
 
     func add(request: PackageManifest) -> PackageManifest {

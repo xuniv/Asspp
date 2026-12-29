@@ -51,14 +51,11 @@ class PackageManifest: Identifiable, Codable, Hashable, Equatable {
         return value
     }
 
-    var storefront: String? {
-        let store = account.account.store.split(separator: "-").first.map(String.init) ?? ""
-        return ApplePackage.Configuration.countryCode(for: store)?.uppercased()
-    }
+    var storefront: String? { account.storefront }
 
     var fileSize: Int64? {
         guard completed else { return nil }
-        return (try? targetLocation.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init)
+        return DownloadTarget.fileSize(at: targetLocation)
     }
 
     @MainActor

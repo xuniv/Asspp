@@ -126,11 +126,11 @@ class AppStore {
     }
 
     var possibleRegions: Set<String> {
-        Set(accounts.compactMap { ApplePackage.Configuration.countryCode(for: $0.account.store) })
+        Set(accounts.compactMap(\.storefront))
     }
 
     func eligibleAccounts(for region: String) -> [UserAccount] {
-        accounts.filter { ApplePackage.Configuration.countryCode(for: $0.account.store) == region }
+        accounts.filter { $0.storefront == region.uppercased() }
     }
 
     nonisolated func withAccount<T>(id: String, _ body: (inout UserAccount) async throws -> T) async throws -> T {

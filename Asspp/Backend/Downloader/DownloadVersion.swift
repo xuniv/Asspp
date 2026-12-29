@@ -1,6 +1,56 @@
 import Foundation
 
+/// An update or a queued download belongs to one storefront and one account.
+/// The Downloads list may still group those rows by bundle ID for display.
+struct DownloadTarget: Hashable {
+    let accountID: String
+    let country: String?
+    let platform: String
+    let appID: Int64
+    let bundleID: String
+
+    init(accountID: String, country: String?, platform: String, appID: Int64, bundleID: String) {
+        self.accountID = accountID
+        self.country = country?.uppercased()
+        self.platform = platform
+        self.appID = appID
+        self.bundleID = bundleID.lowercased()
+    }
+
+    static func storefrontID(_ value: String) -> String {
+        String(value.trimmingCharacters(in: .whitespacesAndNewlines).prefix { $0 != "-" })
+    }
+
+    static func fileSize(at url: URL) -> Int64? {
+        guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
+              values.isRegularFile == true, let size = values.fileSize, size > 0 else { return nil }
+        return Int64(size)
+    }
+}
+
 enum DownloadVersion {
+    /// A pinned historical build is never interchangeable with a request for
+    /// the current listing, even when both have the same marketing version.
+    static func matches(
+        version: String, externalID: String?, requestedVersion: String, requestedID: String?, expectingLatest: Bool,
+    ) -> Bool {
+        if let requestedID { return !requestedID.isEmpty && externalID == requestedID }
+        guard externalID == nil, !version.isEmpty, !requestedVersion.isEmpty else { return false }
+        return version == requestedVersion || (expectingLatest && compare(version, requestedVersion) == .orderedDescending)
+    }
+
+    static func uniqueIDs(_ identifiers: [String]) -> [String] {
+        var seen = Set<String>()
+        return identifiers.compactMap { raw in
+            let id = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            return !id.isEmpty && seen.insert(id).inserted ? id : nil
+        }
+    }
+
+    static func nextIDs(_ identifiers: [String], loaded: Set<String>, count: Int) -> [String] {
+        Array(identifiers.lazy.filter { !loaded.contains($0) }.prefix(max(0, count)))
+    }
+
     static func compare(_ lhs: String, _ rhs: String) -> ComparisonResult {
         func components(_ version: String) -> [Substring]? {
             let parts = version.split(separator: ".", omittingEmptySubsequences: false)

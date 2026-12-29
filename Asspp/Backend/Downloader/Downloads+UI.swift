@@ -60,11 +60,29 @@ extension Downloads {
 extension Downloads {
     @discardableResult
     func startDownload(
-        for package: AppStore.AppPackage, accountID: String, expectingLatest: Bool = false,
+        for package: AppStore.AppPackage, accountID: String, country: String, expectingLatest: Bool = false,
     ) async throws -> PackageManifest {
-        try await AppStore.this.withAccount(id: accountID) { account in
-            let downloadOutput = try await StoreDownloadService.download(account: &account.account, package: package)
+        func reuseRequest() throws -> PackageManifest? {
             try Task.checkCancellation()
+            guard AppStore.this.eligibleAccounts(for: country).contains(where: { $0.id == accountID }) else {
+                throw DownloadUpdateError.accountUnavailable
+            }
+            let request = downloadRequest(
+                forArchive: package, accountID: accountID, country: country, expectingLatest: expectingLatest,
+            )
+            if let request, request.state.status == .paused { resume(request: request) }
+            return request
+        }
+
+        if let existing = try reuseRequest() { return existing }
+        return try await AppStore.this.withAccount(id: accountID) { account in
+            guard account.storefront == country.uppercased() else { throw DownloadUpdateError.accountUnavailable }
+            let downloadOutput = try await StoreDownloadService.download(account: &account.account, package: package)
+            guard account.id == accountID, account.storefront == country.uppercased() else {
+                throw DownloadUpdateError.accountUnavailable
+            }
+            // A second tap can finish its Store request while this one is suspended.
+            if let existing = try reuseRequest() { return existing }
             if expectingLatest,
                downloadOutput.bundleShortVersionString.isEmpty ||
                DownloadVersion.compare(downloadOutput.bundleShortVersionString, package.software.version) == .orderedAscending

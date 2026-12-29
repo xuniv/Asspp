@@ -21,7 +21,7 @@ struct ProductHistoryView: View {
                         Button("Download \(pkg.software.version)") {
                             Task {
                                 do {
-                                    try await Downloads.this.startDownload(for: pkg, accountID: aid)
+                                    try await Downloads.this.startDownload(for: pkg, accountID: aid, country: vm.region)
                                 } catch {
                                     vm.error = error.localizedDescription
                                 }
@@ -32,6 +32,9 @@ struct ProductHistoryView: View {
                             Text(pkg.software.version)
                                 .foregroundStyle(.accent)
                             Spacer()
+                            Text(key)
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(.secondary)
                         }
                         .contentShape(Rectangle())
                     }
@@ -76,11 +79,8 @@ struct ProductHistoryView: View {
                     }
                     .disabled(vm.isVersionItemsFullyLoaded)
                     Divider()
-                    Button(role: .destructive) {
-                        vm.clearVersionItems()
-                        vm.populateVersionIdentifiers {
-                            await MainActor.run { vm.populateNextVersionItems() }
-                        }
+                    Button {
+                        vm.populateVersionIdentifiers()
                     } label: {
                         Label("Refresh", systemImage: "arrow.clockwise.circle")
                     }
@@ -114,10 +114,8 @@ struct ProductHistoryView: View {
             showErrorAlert = newValue != nil
         }
         .onAppear {
-            guard vm.versionItems.isEmpty else { return }
-            vm.populateVersionIdentifiers {
-                await MainActor.run { vm.populateNextVersionItems() }
-            }
+            guard vm.versionIdentifiers.isEmpty || vm.versionItems.isEmpty else { return }
+            vm.populateVersionIdentifiers()
         }
     }
 
