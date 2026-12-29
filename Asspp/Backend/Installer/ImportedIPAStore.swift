@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 
 @MainActor
 @Observable
@@ -6,6 +7,7 @@ final class ImportedIPAStore {
     struct Item: Identifiable {
         let id: UUID
         let package: AppStore.AppPackage
+        let metadata: InstallationProtocol.ImportedMetadata
         let url: URL
         let size: Int64
         let createdAt: Date
@@ -20,29 +22,35 @@ final class ImportedIPAStore {
     private init() {
         // Deliberately separate from persistent downloaded packages and accounts.
         try? FileManager.default.removeItem(at: directory)
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         timer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.cleanup() }
         }
     }
 
     func add(_ source: URL) async throws {
+        try Task.checkCancellation()
+        guard source.isFileURL, source.pathExtension.lowercased() == "ipa" else { throw InstallationError.invalidIPA }
         cleanup()
-        let scoped = source.startAccessingSecurityScopedResource()
-        defer { if scoped { source.stopAccessingSecurityScopedResource() } }
-        let values = try source.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
-        guard source.pathExtension.lowercased() == "ipa", values.isRegularFile == true, values.isSymbolicLink != true,
-              let size = values.fileSize, size > 0, Int64(size) <= maxBytes else { throw InstallationError.invalidIPA }
         let id = UUID()
         let target = directory.appendingPathComponent(id.uuidString).appendingPathExtension("ipa")
+        let coordinator = NSFileCoordinator()
+        let worker = Task.detached(priority: .userInitiated) { [maxBytes] in
+            let size = try Self.copy(source, to: target, coordinator: coordinator, limit: maxBytes)
+            try Task.checkCancellation()
+            return (try StorePackageValidator.importedPackage(at: target), size)
+        }
         do {
-            let package = try await Task.detached(priority: .userInitiated) {
-                try FileManager.default.copyItem(at: source, to: target)
-                return try StorePackageValidator.importedPackage(at: target)
-            }.value
+            let (validated, size) = try await withTaskCancellationHandler {
+                try await worker.value
+            } onCancel: {
+                worker.cancel()
+                coordinator.cancel()
+            }
+            try Task.checkCancellation()
             // Evict only after the replacement file has passed validation.
-            while items.reduce(Int64(size), { $0 + $1.size }) > maxBytes, let oldest = items.last { remove(oldest) }
-            items.insert(Item(id: id, package: package, url: target, size: Int64(size), createdAt: Date()), at: 0)
+            while items.reduce(size, { $0 + $1.size }) > maxBytes, let oldest = items.last { remove(oldest) }
+            items.insert(Item(id: id, package: validated.package, metadata: validated.metadata,
+                              url: target, size: size, createdAt: Date()), at: 0)
             #if os(iOS)
                 SharedIPAs.shared.refresh()
             #endif
@@ -50,6 +58,39 @@ final class ImportedIPAStore {
             try? FileManager.default.removeItem(at: target)
             throw error
         }
+    }
+
+    private nonisolated static func copy(_ source: URL, to target: URL, coordinator: NSFileCoordinator, limit: Int64) throws -> Int64 {
+        func checkedSize(_ url: URL) throws -> Int64 {
+            let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+            guard attributes[.type] as? FileAttributeType == .typeRegular,
+                  let size = (attributes[.size] as? NSNumber)?.int64Value, size > 0, size <= limit
+            else { throw InstallationError.invalidIPA }
+            return size
+        }
+
+        try Task.checkCancellation()
+        let scoped = source.startAccessingSecurityScopedResource()
+        defer { if scoped { source.stopAccessingSecurityScopedResource() } }
+        var coordinationError: NSError?
+        var result: Result<Int64, Error>?
+        // Files may supply a different URL once an iCloud placeholder has been downloaded.
+        coordinator.coordinate(readingItemAt: source, options: .withoutChanges, error: &coordinationError) { readable in
+            result = Result {
+                try Task.checkCancellation()
+                let expected = try checkedSize(readable)
+                try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try FileManager.default.copyItem(at: readable, to: target)
+                try Task.checkCancellation()
+                let size = try checkedSize(target)
+                guard size == expected else { throw InstallationError.invalidIPA }
+                return size
+            }
+        }
+        try Task.checkCancellation()
+        if let coordinationError { throw coordinationError }
+        guard let result else { throw InstallationError.invalidIPA }
+        return try result.get()
     }
 
     func remove(_ item: Item) {

@@ -33,6 +33,7 @@
         @State private var stage: IPAUpdate.Stage?
         @State private var operation: Task<IPAUpdate.Report, Error>?
         @State private var report: IPAUpdate.Report?
+        @State private var details: InstallationProtocol.ImportedMetadata?
         @State private var confirmingRestore = false
         @State private var restoring = false
         @State private var cancelling = false
@@ -42,7 +43,11 @@
                 Section {
                     Text(package.software.name).font(.headline)
                     Text(package.software.bundleID).font(.caption).textSelection(.enabled)
-                    LabeledContent("IPA Version", value: package.software.version)
+                    if let details {
+                        IPADetailRows(metadata: details)
+                    } else {
+                        LabeledContent("IPA Version", value: package.software.version)
+                    }
                     if let country { LabeledContent("Storefront", value: country) }
                 } footer: {
                     if intent == .installOrUpdate {
@@ -97,6 +102,13 @@
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { dismiss() }.disabled(operation != nil || pairing.loading) }
             .interactiveDismissDisabled(operation != nil || pairing.loading)
+            .task(id: file) {
+                let id = package.software.bundleID
+                let info = await Task.detached(priority: .utility) { [file] in
+                    try? StorePackageValidator.installMetadata(at: file, bundleID: id)
+                }.value
+                if !Task.isCancelled { details = info }
+            }
             .onChange(of: pairing.loading) { _, _ in error = nil; report = nil }
         }
 

@@ -71,13 +71,20 @@ struct AuthenticationInstallerChecks {
         precondition(!String(data: profile, encoding: .utf8)!.contains("PRIVATE KEY"))
         do { _ = try InstallationProtocol.certificateDER(pem: Data("invalid".utf8)); fatalError("Accepted invalid certificate data") }
         catch InstallationError.certificateUnavailable {}
-        let info: [String: Any] = ["CFBundleIdentifier": "example.app", "CFBundleVersion": "42", "CFBundleShortVersionString": "1.2", "CFBundleDisplayName": "Test & Install", "CFBundleSupportedPlatforms": ["iPhoneOS"]]
+        let info: [String: Any] = ["CFBundleIdentifier": "example.app", "CFBundleVersion": "42", "CFBundleShortVersionString": "1.2", "CFBundleDisplayName": "Test & Install",
+                                   "CFBundleSupportedPlatforms": ["iPhoneOS"], "MinimumOSVersion": "17.4", "UIDeviceFamily": [2, 1, 2]]
         for format in [PropertyListSerialization.PropertyListFormat.xml, .binary] {
             let data = try PropertyListSerialization.data(fromPropertyList: info, format: format, options: 0)
             let decoded = try PropertyListSerialization.propertyList(from: data, format: nil) as! [String: Any]
             let metadata = try InstallationProtocol.importedMetadata(decoded)
+            precondition(metadata.minimumOS == "17.4" && metadata.deviceFamilies == ["iPhone", "iPad"])
+            precondition(metadata.hasBuild && metadata.version == "1.2")
             precondition(metadata.bundleID == "example.app" && metadata.build == "42" && metadata.name == "Test & Install")
         }
+        var fallbackInfo = info
+        fallbackInfo.removeValue(forKey: "CFBundleVersion")
+        let fallback = try InstallationProtocol.importedMetadata(fallbackInfo)
+        precondition(!fallback.hasBuild && fallback.version == "1.2")
         for field in ["CFBundleIdentifier", "CFBundleVersion", "CFBundleSupportedPlatforms"] {
             var malformed = info
             malformed.removeValue(forKey: field)

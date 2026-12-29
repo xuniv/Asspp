@@ -36,6 +36,9 @@ enum InstallationProtocol {
         let name: String
         let build: String
         let version: String?
+        var hasBuild = true
+        var minimumOS: String?
+        var deviceFamilies: [String] = []
     }
 
     static func importedMetadata(_ info: [String: Any]) throws -> ImportedMetadata {
@@ -49,9 +52,12 @@ enum InstallationProtocol {
               let build = text("CFBundleVersion", limit: 128) ?? text("CFBundleShortVersionString", limit: 128),
               (info["CFBundleSupportedPlatforms"] as? [String] ?? []).contains("iPhoneOS") || (info["DTPlatformName"] as? String)?.lowercased() == "iphoneos"
         else { throw InstallationError.invalidIPA }
+        let families = info["UIDeviceFamily"] as? [Int] ?? []
         return ImportedMetadata(
             bundleID: bundleID, name: text("CFBundleDisplayName") ?? text("CFBundleName") ?? bundleID,
             build: build, version: text("CFBundleShortVersionString", limit: 128),
+            hasBuild: text("CFBundleVersion", limit: 128) != nil, minimumOS: text("MinimumOSVersion", limit: 32),
+            deviceFamilies: [(1, "iPhone"), (2, "iPad")].compactMap { families.contains($0.0) ? $0.1 : nil },
         )
     }
 

@@ -8,7 +8,7 @@ struct ImportIPAView: View {
     var embedded = false
     @State private var store = ImportedIPAStore.shared
     @State private var choosing = false
-    @State private var busy = false
+    @State private var importTask: Task<Void, Never>?
     @State private var error: String?
     #if os(macOS)
         @State private var devices = DeviceManager()
@@ -25,8 +25,11 @@ struct ImportIPAView: View {
     private var content: some View {
         Form {
             Section {
-                Button("Choose IPA File") { choosing = true }.disabled(busy)
-                if busy { ProgressView("Importing IPA...") }
+                Button("Choose IPA File") { choosing = true }.disabled(importTask != nil)
+                if let importTask {
+                    ProgressView("Importing IPA...")
+                    Button("Cancel", role: .cancel) { importTask.cancel() }
+                }
                 if let error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
             } footer: {
                 Text("Import an IPA from ipatool or another tool without adding an Apple account. Files are kept temporarily and removed after 24 hours or when Asspp restarts. Total storage is limited to 8 GiB.")
@@ -44,7 +47,7 @@ struct ImportIPAView: View {
                 Section {
                     Text(item.package.software.name).font(.headline)
                     Text(item.package.software.bundleID).font(.caption).textSelection(.enabled)
-                    Text(item.package.software.version)
+                    IPADetailRows(metadata: item.metadata)
                     Text(ByteCountFormatter.string(fromByteCount: item.size, countStyle: .file))
                     #if os(iOS)
                         IPAInstallActions(package: item.package, file: item.url)
@@ -73,18 +76,38 @@ struct ImportIPAView: View {
         .fileImporter(isPresented: $choosing, allowedContentTypes: [UTType(filenameExtension: "ipa") ?? .data]) { result in
             switch result {
             case let .success(url):
-                busy = true
-                Task {
-                    defer { busy = false }
-                    do { error = nil; try await store.add(url) }
-                    catch { self.error = error.localizedDescription }
+                guard importTask == nil else { return }
+                error = nil
+                importTask = Task { @MainActor in
+                    defer { importTask = nil }
+                    do {
+                        try await store.add(url)
+                    } catch {
+                        guard !Task.isCancelled else { return }
+                        self.error = error.localizedDescription
+                    }
                 }
             case let .failure(error): self.error = error.localizedDescription
             }
         }
         .onAppear { store.cleanup() }
+        .onDisappear { importTask?.cancel() }
         #if os(macOS)
             .task { await devices.loadDevices() }
         #endif
+    }
+}
+
+/// Display the contents of this IPA even when the Store lists a newer build.
+struct IPADetailRows: View {
+    let metadata: InstallationProtocol.ImportedMetadata
+
+    var body: some View {
+        if let version = metadata.version { LabeledContent("IPA Version", value: version) }
+        if metadata.hasBuild { LabeledContent("IPA Build", value: metadata.build) }
+        if let minimum = metadata.minimumOS { LabeledContent("Minimum iOS", value: minimum) }
+        if !metadata.deviceFamilies.isEmpty {
+            LabeledContent("Device Family", value: metadata.deviceFamilies.joined(separator: ", "))
+        }
     }
 }
