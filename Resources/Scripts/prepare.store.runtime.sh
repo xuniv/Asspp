@@ -14,6 +14,11 @@ if [[ -z "$source_root" ]]; then
   tar -xzf "$work/source.tar.gz" --strip-components=1 -C "$source_root"
 fi
 for tool in go cmake xcrun python3 git; do command -v "$tool" >/dev/null; done
+case "$(uname -m)" in
+  arm64) simulator=ios-simulator-arm64 ;;
+  x86_64) simulator=ios-simulator-amd64 ;;
+  *) echo "Unsupported iOS simulator architecture" >&2; exit 1 ;;
+esac
 mkdir -p "$repo_root/NativeRuntime" "$repo_root/StoreRuntime.bundle"
 git init -q "$work/ipatool"
 git -C "$work/ipatool" fetch -q --depth 1 https://github.com/majd/ipatool.git b352566155a667d8aaeabaa7ecec4966080f92ab
@@ -23,16 +28,25 @@ git -C "$work/unfairplay" fetch -q --depth 1 https://github.com/DrWhax/unfairpla
 git -C "$work/unfairplay" checkout -q --detach FETCH_HEAD
 export UNFAIRPLAY_SOURCE="$work/unfairplay"
 export ASSPP_UNFAIRPLAY_FIXTURES=1
-for target in ${ASSPP_NATIVE_TARGETS:-ios-arm64 ios-simulator-arm64 macos-arm64 macos-amd64}; do
+for target in ${ASSPP_NATIVE_TARGETS:-ios-arm64 $simulator macos-arm64 macos-amd64}; do
+  build_root="$source_root"
+  if [[ "$target" == ios-simulator-amd64 ]]; then
+    # Add the Intel simulator target only to a disposable copy of the pinned
+    # build adapter. The device archive always uses the original source.
+    build_root="$work/intel-simulator"
+    mkdir -p "$build_root"
+    cp -R "$source_root/runtime" "$build_root/runtime"
+    git -C "$build_root" apply "$repo_root/Resources/Scripts/ios-simulator-amd64.patch"
+  fi
   export IPATOOL_SOURCE="$work/ipatool"
   export ASSPP_NATIVE_WORK="$work/build-$target"
   if [[ "$target" == ios-arm64 ]]; then export ASSPP_NATIVE_SKIP_ASSETS=0; else export ASSPP_NATIVE_SKIP_ASSETS=1; fi
-  bash "$source_root/runtime/native/build.sh" "$work/output-$target" "$target"
+  bash "$build_root/runtime/native/build.sh" "$work/output-$target" "$target"
 done
 framework="$repo_root/NativeRuntime/AssppStoreRuntime.xcframework"
 if [[ -d "$framework" ]]; then rm -rf "$framework"; fi
 framework_args=(-library "$work/output-ios-arm64/libAssppStoreRuntime.a" -headers "$work/output-ios-arm64/include"
-  -library "$work/output-ios-simulator-arm64/libAssppStoreRuntime.a" -headers "$work/output-ios-simulator-arm64/include")
+  -library "$work/output-$simulator/libAssppStoreRuntime.a" -headers "$work/output-$simulator/include")
 if [[ -f "$work/output-macos-arm64/libAssppStoreRuntime.a" && -f "$work/output-macos-amd64/libAssppStoreRuntime.a" ]]; then
   mkdir -p "$work/output-macos"
   xcrun lipo -create "$work/output-macos-arm64/libAssppStoreRuntime.a" "$work/output-macos-amd64/libAssppStoreRuntime.a" -output "$work/output-macos/libAssppStoreRuntime.a"

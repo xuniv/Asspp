@@ -36,18 +36,12 @@ xcodebuild -workspace "$WORKSPACE" \
     COPY_PHASE_STRIP=NO UNSTRIPPED_PRODUCT=NO \
     | xcbeautify
 
-BUILD_PRODUCT_PATH=""
-for i in $(find "$SRCROOT/build/DerivedDataApp" -name "$BUILD_PRODUCT"); do
-    BUILD_PRODUCT_PATH=$i
-    break
-done
-
-if [ -z "$BUILD_PRODUCT_PATH" ]; then
-    echo "[-] build product not found"
+BUILD_PRODUCT_PATH="$SRCROOT/build/DerivedDataApp/Build/Products/Release-iphoneos/$BUILD_PRODUCT"
+if [[ ! -d "$BUILD_PRODUCT_PATH" ]]; then
+    echo "[-] iOS device release product not found"
     exit 1
 fi
 
-BUILD_PRODUCT_PATH=$(cd "$BUILD_PRODUCT_PATH" && pwd -P)
 echo "[+] build product path: $BUILD_PRODUCT_PATH"
 
 echo "[+] packaging..."

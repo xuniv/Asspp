@@ -1,0 +1,20 @@
+--- a/runtime/native/build.sh
++++ b/runtime/native/build.sh
+@@ -50,8 +50,9 @@
+ export CGO_ENABLED=1
+ case "$target" in
+- ios-arm64|ios-simulator-arm64|macos-arm64|macos-amd64)
++ ios-arm64|ios-simulator-arm64|ios-simulator-amd64|macos-arm64|macos-amd64)
+   case "$target" in
+    ios-arm64) sdk=iphoneos; triple=arm64-apple-ios17.0; GOOS=ios; system=iOS ;;
+    ios-simulator-arm64) sdk=iphonesimulator; triple=arm64-apple-ios17.0-simulator; GOOS=ios; system=iOS ;;
++   ios-simulator-amd64) sdk=iphonesimulator; triple=x86_64-apple-ios17.0-simulator; GOOS=ios; system=iOS ;;
+    macos-arm64) sdk=macosx; triple=arm64-apple-macos15.0; GOOS=darwin; system=Darwin ;;
+    macos-amd64) sdk=macosx; triple=x86_64-apple-macos15.0; GOOS=darwin; system=Darwin ;;
+@@ -59,5 +60,5 @@
+   export GOOS GOARCH=arm64
+   apple_arch=arm64
+-  if [[ "$target" == macos-amd64 ]]; then export GOARCH=amd64; apple_arch=x86_64; fi
++  if [[ "$target" == macos-amd64 || "$target" == ios-simulator-amd64 ]]; then export GOARCH=amd64; apple_arch=x86_64; fi
+   sdkroot="$(xcrun --sdk "$sdk" --show-sdk-path)"
+   compiler="$(xcrun --sdk "$sdk" --find clang)"

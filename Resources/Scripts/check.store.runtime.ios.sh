@@ -4,10 +4,11 @@ if [[ -n "${ASSPP_NATIVE_CHECK_RESULT:-}" ]]; then
   rm -f -- "$ASSPP_NATIVE_CHECK_RESULT"
 fi
 root="$(cd -- "$(dirname -- "$0")/../.." && pwd)"
-if [[ "$(uname -m)" != arm64 ]]; then
-  echo 'The native arm64 iOS simulator check requires an Apple Silicon runner.' >&2
-  exit 1
-fi
+simulator_arch="$(uname -m)"
+case "$simulator_arch" in
+  arm64|x86_64) ;;
+  *) echo 'Unsupported iOS simulator architecture.' >&2; exit 1 ;;
+esac
 work="$(mktemp -d)"
 device=""
 cleanup() {
@@ -28,7 +29,7 @@ PY
 }
 trap cleanup EXIT
 app="$work/StoreRuntimeSmoke.app"
-native="$root/NativeRuntime/AssppStoreRuntime.xcframework/ios-arm64-simulator"
+native="$root/NativeRuntime/AssppStoreRuntime.xcframework/ios-$simulator_arch-simulator"
 test -f "$native/libAssppStoreRuntime.a"
 test -f "$native/Headers/AssppStoreRuntime.h"
 mkdir -p "$app"
@@ -41,7 +42,7 @@ PLIST
 simulator_sdk="$(xcrun --sdk iphonesimulator --show-sdk-path)"
 SDKROOT="$simulator_sdk" xcrun --sdk iphonesimulator swiftc -parse-as-library -swift-version 5 \
     "$root/Asspp/Backend/AppStore/StoreDiagnostics.swift" \
-    -target "arm64-apple-ios17.0-simulator" -sdk "$simulator_sdk" \
+    -target "$simulator_arch-apple-ios17.0-simulator" -sdk "$simulator_sdk" \
     -import-objc-header "$native/Headers/AssppStoreRuntime.h" \
     "$root/Asspp/Backend/StoreRuntime/StoreRuntime.swift" \
     "$root/Asspp/Backend/UnfairPlay/UnfairPlayRuntime.swift" \

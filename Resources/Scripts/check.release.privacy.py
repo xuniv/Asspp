@@ -84,6 +84,11 @@ def check(archive):
         if os.environ.get("GITHUB_REF_TYPE") == "tag" and os.environ.get("GITHUB_REF_NAME") != version:
             raise ValueError("release tag does not match the application version")
         if app.parent.name == "Payload":
+            if metadata.get("DTPlatformName") != "iphoneos" or metadata.get("CFBundleExecutable") != "Asspp":
+                raise ValueError("expected the iOS device application")
+            architectures = subprocess.check_output(["xcrun", "lipo", "-archs", str(app / "Asspp")], text=True)
+            if architectures.split() != ["arm64"]:
+                raise ValueError("expected an arm64 iPhone executable")
             if any(metadata.get(key) is not True for key in ("UIFileSharingEnabled", "LSSupportsOpeningDocumentsInPlace")):
                 raise ValueError("iOS Files integration is disabled")
             if not any("asspp-device" in entry.get("CFBundleURLSchemes", []) for entry in metadata.get("CFBundleURLTypes", [])):

@@ -1,17 +1,20 @@
 #!/bin/bash
 set -euo pipefail
 xcode_path=$(python3 - <<'PY'
-import glob, plistlib, re
+import plistlib, re
 from pathlib import Path
 choices = []
-for path in glob.glob('/Applications/Xcode*.app'):
-    if any(marker in path.lower() for marker in ('beta', '_rc')):
+for alias in Path('/Applications').glob('Xcode*.app'):
+    # Runner images also link Xcode_<version>.app to release candidates.
+    path = alias.resolve()
+    if re.search(r'beta|release[ _-]*candidate|[ _-]rc', path.name, re.I):
         continue
-    with (Path(path) / 'Contents/Info.plist').open('rb') as stream:
+    with (path / 'Contents/Info.plist').open('rb') as stream:
         version = plistlib.load(stream)['CFBundleShortVersionString']
-    choices.append((tuple(int(n) for n in re.findall(r'\d+', version)), path))
+    if re.fullmatch(r'\d+(\.\d+)*', version) and int(version.split('.')[0]) >= 26:
+        choices.append((tuple(map(int, version.split('.'))), path))
 if not choices:
-    raise SystemExit('No non-beta Xcode is installed')
+    raise SystemExit('No stable Xcode 26 or newer is installed')
 print(max(choices)[1])
 PY
 )

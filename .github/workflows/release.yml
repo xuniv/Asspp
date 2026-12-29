@@ -14,10 +14,17 @@ on:
         description: Publish these same verified artifacts after all checks pass
         default: false
         type: boolean
-      use_macos_26:
-        description: Use the standard macOS 26 arm64 runner if Xcode 27 capacity is unavailable
-        default: false
-        type: boolean
+      macos_runner:
+        description: Standard build host (the iPhone IPA is always arm64)
+        type: choice
+        required: true
+        default: macos-26-intel
+        options:
+          - macos-26-intel
+          - macos-26
+          - xcode-27
+          - macos-15-intel
+          - macos-15
       runtime_only:
         description: Recheck an existing release; only verification files may differ
         default: false
@@ -32,10 +39,25 @@ jobs:
     if: github.repository == 'xuniv/Asspp'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
+    outputs:
+      macos_runner: ${{ steps.host.outputs.label }}
+      host_arch: ${{ steps.host.outputs.arch }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Allow one standard GitHub-hosted Mac
+        id: host
+        env:
+          LABEL: ${{ inputs.macos_runner }}
+        run: |
+          case "$LABEL" in
+            macos-26-intel|macos-15-intel) arch=x86_64 ;;
+            macos-26|macos-15|xcode-27) arch=arm64 ;;
+            *) echo "Unsupported macOS runner" >&2; exit 1 ;;
+          esac
+          printf 'label=%s\narch=%s\n' "$LABEL" "$arch" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - name: Require the exact reviewed revision and version
         env:
           EXPECTED_SHA: ${{ inputs.expected_sha }}
@@ -57,8 +79,10 @@ jobs:
           script=pathlib.Path('Resources/Scripts/prepare.store.runtime.sh').read_text()
           assert re.search(r'^revision=[0-9a-f]{40}$',script,re.M), 'Native source must be pinned'
           PY
-          git diff --check
-          bash -n Resources/Scripts/prepare.store.runtime.sh Resources/Scripts/check.store.runtime.ios.sh
+          git diff --check HEAD^ HEAD
+          for script in Resources/Scripts/{prepare.store.runtime,prepare.device.runtime,check.store.runtime.ios,select.xcode,check.downloads,check.authentication-installer}.sh; do
+            bash -n "$script"
+          done
           python3 - <<'PY'
           import json,os,subprocess
           version=os.environ['RELEASE_VERSION']
@@ -76,32 +100,27 @@ jobs:
           else:
               assert 'Not Found' in result.stderr, 'Cannot verify release tag'
           if os.environ['PUBLISH']=='true':
+              main=subprocess.check_output(['gh','api',f'repos/{os.environ["GITHUB_REPOSITORY"]}/git/ref/heads/main','--jq','.object.sha'],text=True).strip()
+              assert main==os.environ['EXPECTED_SHA'], 'Reviewed main changed'
               release=subprocess.run(['gh','api',f'repos/{os.environ["GITHUB_REPOSITORY"]}/releases/tags/{version}'],text=True,capture_output=True)
               assert release.returncode!=0 and 'Not Found' in release.stderr, 'Release already exists or cannot be verified'
           PY
   build:
     needs: preflight
-    runs-on: ${{ inputs.use_macos_26 && 'macos-26' || 'xcode-27' }}
+    runs-on: ${{ needs.preflight.outputs.macos_runner }}
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - name: Confirm the selected host architecture
+        env:
+          EXPECTED_ARCH: ${{ needs.preflight.outputs.host_arch }}
+        run: test "$(uname -m)" = "$EXPECTED_ARCH"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: '1.26.5'
           cache: false
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/Library/Caches/ipatool/sap
-            ~/Library/Caches/go-build
-            ~/go/pkg/mod
-          key: native-tci-ios-v1-${{ runner.arch }}
-      - uses: actions/cache@v4
-        with:
-          path: build/DerivedDataApp/SourcePackages
-          key: asspp-spm-${{ inputs.use_macos_26 && 'xcode26' || 'xcode27' }}-${{ hashFiles('**/Package.resolved') }}
       - name: Select stable Xcode
         run: bash Resources/Scripts/select.xcode.sh
       - name: Identify the native build toolchain
@@ -116,20 +135,34 @@ jobs:
           with open(os.environ['GITHUB_OUTPUT'],'a') as output:
               output.write('digest='+digest.hexdigest()+'\n')
           PYTOOLS
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/Library/Caches/ipatool/sap
+            ~/Library/Caches/go-build
+            ~/go/pkg/mod
+          key: native-tci-ios-v1-${{ runner.arch }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/DerivedDataApp/SourcePackages
+          key: asspp-spm-${{ runner.arch }}-${{ steps.native-toolchain.outputs.digest }}-${{ hashFiles('Asspp.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: native-cache
         with:
           path: |
             NativeRuntime
             StoreRuntime.bundle
-          key: native-ios-libraries-v1-${{ runner.arch }}-${{ steps.native-toolchain.outputs.digest }}-${{ hashFiles('Resources/Scripts/prepare.store.runtime.sh') }}
+          key: native-ios-libraries-v2-${{ runner.arch }}-${{ steps.native-toolchain.outputs.digest }}-${{ hashFiles('Resources/Scripts/prepare.store.runtime.sh', 'Resources/Scripts/ios-simulator-amd64.patch') }}
       - name: Build only device and simulator native libraries
         if: steps.native-cache.outputs.cache-hit != 'true'
         env:
-          ASSPP_NATIVE_TARGETS: ios-arm64 ios-simulator-arm64
+          ASSPP_NATIVE_TARGETS: ios-arm64 ios-simulator-${{ runner.arch == 'X64' && 'amd64' || 'arm64' }}
         run: bash Resources/Scripts/prepare.store.runtime.sh
-      - name: Verify the native source revision before execution
+      - name: Verify the device and simulator slices and pinned source
         run: |
+          framework=NativeRuntime/AssppStoreRuntime.xcframework
+          test "$(xcrun lipo -archs "$framework/ios-arm64/libAssppStoreRuntime.a")" = arm64
+          test "$(xcrun lipo -archs "$framework/ios-$(uname -m)-simulator/libAssppStoreRuntime.a")" = "$(uname -m)"
           python3 - <<'PY'
           import pathlib,re
           script=pathlib.Path('Resources/Scripts/prepare.store.runtime.sh').read_text()
@@ -137,7 +170,7 @@ jobs:
           assert pathlib.Path('NativeRuntime/source-revision.txt').read_text().strip()==expected, 'Native cache source mismatch'
           assert pathlib.Path('StoreRuntime.bundle/upstream-revision.txt').read_text().strip()=='b352566155a667d8aaeabaa7ecec4966080f92ab', 'Protocol source mismatch'
           PY
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: steps.native-cache.outputs.cache-hit != 'true'
         with:
           path: |
@@ -164,7 +197,7 @@ jobs:
           ASSPP_NATIVE_CHECK_RESULT="$result" bash Resources/Scripts/check.store.runtime.ios.sh
           test -f "$result"
           test "$(cat "$result")" = passed
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: inputs.runtime_only != true
         with:
           name: verified-unsigned-ios
@@ -173,6 +206,7 @@ jobs:
             ${{ runner.temp }}/Asspp-AltStore.ipa
           retention-days: 1
           if-no-files-found: error
+          compression-level: 0
   publish:
     if: inputs.publish && !inputs.runtime_only && github.ref == 'refs/heads/main'
     needs: build
@@ -182,10 +216,10 @@ jobs:
       contents: write
       actions: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: verified-unsigned-ios
           path: release
@@ -197,6 +231,8 @@ jobs:
           python3 - <<'PY'
           import json,os,subprocess
           version=os.environ['RELEASE_VERSION']; repo=os.environ['GITHUB_REPOSITORY']
+          main=subprocess.check_output(['gh','api',f'repos/{repo}/git/ref/heads/main','--jq','.object.sha'],text=True).strip()
+          assert main==os.environ['GITHUB_SHA'], 'Reviewed main changed before publication'
           tag=subprocess.run(['gh','api',f'repos/{repo}/git/ref/tags/{version}'],text=True,capture_output=True)
           if tag.returncode==0:
               commit=subprocess.check_output(['gh','api',f'repos/{repo}/commits/{version}','--jq','.sha'],text=True).strip()
