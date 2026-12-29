@@ -1,9 +1,13 @@
-## iDevice installs and Files access
+## App Store updates with iDevice
 
-- Tap **OTA** or **iDevice** at the top of Downloads to switch installation methods. The same choice appears in **Tools → Installation Settings** and on downloaded and imported IPAs.
-- On iOS 17.4 or later, iDevice installs new apps and updates existing apps in place. Asspp checks the installed version before and after transfer, skips downgrades and verifies the installed build. iOS still checks signatures, licenses and compatibility.
-- Import this device’s [remote pairing file](https://github.com/claration/Impactor#pairing-file) once after upgrading from 4.6. Asspp saves the file privately on this device, outside backups. You can replace or forget it in Installation Settings. [LocalDevVPN](https://github.com/jkcoxson/LocalDevVPN#download) can now return directly to Asspp.
-- **Open Asspp once immediately after upgrading** to move the old download history into private storage. Then open **Files → On My iPhone/iPad → Asspp** to browse Downloads, Imports and Processed. IPAs may include account information. Share them carefully.
-- Editing a copy in Files leaves the original intact. Delete the original in Asspp to remove its managed copy. Temporary imports expire after 24 hours or on restart.
+- For an IPA downloaded in Asspp, choose **iDevice → Install via iDevice → Install or Update**. Asspp supplies the original purchase information to iOS and checks the installed build and App Store record separately. Saved IPAs and Files copies stay unchanged.
+- Already installed via OTA? Open the original downloaded IPA and select **Check App Store Record**. If the version and build match and the record needs attention, choose **Restore App Store Record** to request an in-place reinstall. Back up important data first. Imported IPAs use only their own embedded information.
+- On iOS 17.4 or later, iDevice requires a remote pairing file for this device and LocalDevVPN. Enable **App Updates** in App Store settings. A purchase record does not guarantee automatic updates. Apple controls eligibility and may ask for the original purchasing account.
+
+## Downloads and imported files
+
+- Searches ignore outdated results after a country, device or query change. Downloads and updates stay with their original account, storefront, platform, app and version.
+- Version history now fills gaps after you open a build out of order. Refresh failures keep the previous list. Missing files are skipped when reusing downloads.
+- Cancel Files and iCloud imports, check the IPA’s actual build and compatibility, and avoid stale download completions after deleting or restarting transfers.
 
 Both IPA packages are unsigned. The AltStore source is https://xuniv.github.io/alt/source.json.
