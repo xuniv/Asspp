@@ -87,6 +87,7 @@ final class DownloadUpdates {
     }
 
     func downloadLatest(from manifest: PackageManifest, package: AppStore.AppPackage) async throws -> PackageManifest {
+        guard Downloads.this.manifests.contains(manifest) else { throw CancellationError() }
         guard let country = manifest.storefront else { throw DownloadUpdateError.unknownStorefront }
         return try await Downloads.this.startDownload(
             for: package, accountID: manifest.account.id, country: country, expectingLatest: true,
@@ -97,6 +98,7 @@ final class DownloadUpdates {
         guard operation == nil else { return }
         let groups = Dictionary(grouping: Downloads.this.manifests.filter { $0.fileSize != nil }, by: DownloadTarget.init)
         guard !groups.isEmpty else { return }
+        let generation = Downloads.this.libraryGeneration
         batch = Batch(total: groups.count, downloadsUpdates: download)
         operation = Task {
             defer {
@@ -104,7 +106,7 @@ final class DownloadUpdates {
                 operation = nil
             }
             for versions in groups.values.sorted(by: { ($0.first?.creation ?? .distantPast) > ($1.first?.creation ?? .distantPast) }) {
-                if Task.isCancelled { break }
+                if Task.isCancelled || Downloads.this.libraryGeneration != generation { break }
                 for version in versions { await version.resolveDownloadedVersion() }
                 guard let manifest = versions.max(by: { a, b in
                     let comparison = DownloadVersion.compare(a.version, b.version)
@@ -131,7 +133,7 @@ final class DownloadUpdates {
                 }
                 batch?.finished += 1
             }
-            batch?.canceled = Task.isCancelled
+            batch?.canceled = Task.isCancelled || Downloads.this.libraryGeneration != generation
         }
     }
 

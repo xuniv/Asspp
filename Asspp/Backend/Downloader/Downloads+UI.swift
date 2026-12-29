@@ -62,8 +62,10 @@ extension Downloads {
     func startDownload(
         for package: AppStore.AppPackage, accountID: String, country: String, expectingLatest: Bool = false,
     ) async throws -> PackageManifest {
+        let generation = libraryGeneration
         func reuseRequest() throws -> PackageManifest? {
             try Task.checkCancellation()
+            guard libraryGeneration == generation else { throw CancellationError() }
             guard AppStore.this.eligibleAccounts(for: country).contains(where: { $0.id == accountID }) else {
                 throw DownloadUpdateError.accountUnavailable
             }

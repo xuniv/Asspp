@@ -21,11 +21,15 @@ class Downloads {
     @ObservationIgnored
     private var lastProgressUpdates: [UUID: CFAbsoluteTime] = [:]
 
-    /// Manifest IDs whose Digger callbacks are already attached, so a
-    /// pause/resume cycle does not register a second completion handler (which
-    /// would run finalize() twice and destroy the downloaded bytes).
-    @ObservationIgnored
-    private var registeredCallbacks: Set<UUID> = []
+    /// A suspended transfer keeps its callbacks. A restart needs a new ID
+    /// because callbacks and asynchronous preparation can outlive cancellation.
+    private struct Attempt {
+        let id = UUID()
+        var finishing = false
+    }
+
+    @ObservationIgnored private var attempts: [UUID: Attempt] = [:]
+    @ObservationIgnored private(set) var libraryGeneration = UUID()
 
     private static let speedFormatter: ByteCountFormatter = {
         let fmt = ByteCountFormatter()
@@ -95,6 +99,7 @@ class Downloads {
     }
 
     func suspend(request: PackageManifest) {
+        guard manifests.contains(request), attempts[request.id]?.finishing != true else { return }
         logger.info("suspending download request id: \(request.id)")
         DiggerManager.shared.stopTask(for: request.url)
         request.state.resetIfNotCompleted()
@@ -104,21 +109,21 @@ class Downloads {
 
     func resume(request: PackageManifest) {
         logger.info("resuming download request id: \(request.id)")
+        guard manifests.contains(request), attempts[request.id]?.finishing != true else { return }
         request.state.start()
-        let seed = DiggerManager.shared.download(with: request.url)
-
-        // Only attach callbacks once per manifest; a pause/resume cycle reuses
-        // the existing Digger seed and must not stack a second completion.
-        guard registeredCallbacks.insert(request.id).inserted else {
+        if attempts[request.id] != nil {
             DiggerManager.shared.startTask(for: request.url)
             saveManifests()
             return
         }
 
-        seed
+        let attempt = Attempt()
+        attempts[request.id] = attempt
+        DiggerManager.shared.download(with: request.url)
             .speed { speedBytes in
                 Task { @MainActor in
-                    guard request.state.status == .downloading || request.state.status == .pending else { return }
+                    guard self.attempts[request.id]?.id == attempt.id, self.attempts[request.id]?.finishing == false,
+                          request.state.status == .downloading || request.state.status == .pending else { return }
                     let wasDownloading = request.state.status == .downloading
                     var newState = request.state
                     newState.status = .downloading
@@ -131,7 +136,8 @@ class Downloads {
             }
             .progress { progress in
                 Task { @MainActor in
-                    guard request.state.status == .downloading || request.state.status == .pending else { return }
+                    guard self.attempts[request.id]?.id == attempt.id, self.attempts[request.id]?.finishing == false,
+                          request.state.status == .downloading || request.state.status == .pending else { return }
                     let now = CFAbsoluteTimeGetCurrent()
                     let fraction = progress.fractionCompleted
                     let last = self.lastProgressUpdates[request.id] ?? 0
@@ -150,47 +156,40 @@ class Downloads {
             }
             .completion { completion in
                 Task { @MainActor in
-                    self.registeredCallbacks.remove(request.id)
-                    switch completion {
-                    case let .success(url):
-                        Task.detached {
-                            do {
-                                try await self.finalize(manifest: request, preparedContentAt: url)
-                                await MainActor.run {
-                                    request.state.complete()
-                                    #if os(iOS)
-                                        SharedIPAs.shared.refresh()
-                                    #endif
-                                    self.refreshRunningTaskCount()
-                                    self.saveManifests()
-                                }
-                            } catch {
-                                await MainActor.run {
-                                    request.state.error = error.localizedDescription
-                                    self.refreshRunningTaskCount()
-                                    self.saveManifests()
-                                }
-                            }
+                    guard self.attempts[request.id]?.id == attempt.id, self.attempts[request.id]?.finishing == false else { return }
+                    self.attempts[request.id]?.finishing = true
+                    do {
+                        let url: URL
+                        switch completion {
+                        case let .success(file): url = file
+                        case let .failure(error): throw error
                         }
-                    case let .failure(error):
-                        let nsError = error as NSError
-                        if nsError.domain == NSURLErrorDomain, nsError.code == NSURLErrorCancelled {
-                            // User-initiated cancellation via cancelTask(), not an error
-                        } else if error is CancellationError {
-                            // Swift structured concurrency cancellation
+                        try await self.finalize(manifest: request, preparedContentAt: url, attempt: attempt.id)
+                        guard self.attempts[request.id]?.id == attempt.id else { return }
+                        request.state.complete()
+                        #if os(iOS)
+                            SharedIPAs.shared.refresh()
+                        #endif
+                    } catch {
+                        guard self.attempts[request.id]?.id == attempt.id else { return }
+                        let failure = error as NSError
+                        if error is CancellationError || (failure.domain == NSURLErrorDomain && failure.code == NSURLErrorCancelled) {
+                            request.state.resetIfNotCompleted()
                         } else {
                             request.state.error = error.localizedDescription
-                            self.saveManifests()
                         }
-                        self.refreshRunningTaskCount()
                     }
+                    self.attempts.removeValue(forKey: request.id)
+                    self.lastProgressUpdates.removeValue(forKey: request.id)
+                    self.refreshRunningTaskCount()
+                    self.saveManifests()
                 }
             }
         DiggerManager.shared.startTask(for: request.url)
         saveManifests()
     }
 
-    private func finalize(manifest: PackageManifest, preparedContentAt downloadedFile: URL) async throws {
+    private func finalize(manifest: PackageManifest, preparedContentAt downloadedFile: URL, attempt: UUID) async throws {
         // Verify the main bundle identity and platform before signature injection.
         try StorePackageValidator.validate(at: downloadedFile, package: manifest.package)
         try? FileManager.default.createDirectory(
@@ -201,7 +200,7 @@ class Downloads {
 
         let tempFile = manifest.targetLocation
             .deletingLastPathComponent()
-            .appendingPathComponent(".\(manifest.targetLocation.lastPathComponent).unsigned")
+            .appendingPathComponent(".\(attempt.uuidString).unsigned")
         try? FileManager.default.removeItem(at: tempFile)
 
         logger.info("preparing signature: \(manifest.id)")
@@ -215,14 +214,21 @@ class Downloads {
             into: tempFile.path,
         )
 
+        guard attempts[manifest.id]?.id == attempt else { throw CancellationError() }
         logger.info("moving finalized file: \(manifest.id)")
         try FileManager.default.moveItem(at: tempFile, to: manifest.targetLocation)
     }
 
+    private func invalidate(_ request: PackageManifest) {
+        let active = attempts.removeValue(forKey: request.id)
+        lastProgressUpdates.removeValue(forKey: request.id)
+        request.state.resetIfNotCompleted()
+        if active?.finishing == false { DiggerManager.shared.cancelTask(for: request.url) }
+    }
+
     func delete(request: PackageManifest) {
         logger.info("deleting download request id: \(request.id)")
-        DiggerManager.shared.cancelTask(for: request.url)
-        registeredCallbacks.remove(request.id)
+        invalidate(request)
         request.delete()
         manifests.removeAll(where: { $0.id == request.id })
         #if os(iOS)
@@ -233,8 +239,7 @@ class Downloads {
 
     func restart(request: PackageManifest) {
         logger.info("restarting download request id: \(request.id)")
-        DiggerManager.shared.cancelTask(for: request.url)
-        registeredCallbacks.remove(request.id)
+        invalidate(request)
         request.delete()
         request.state = .init()
         #if os(iOS)
@@ -244,12 +249,15 @@ class Downloads {
     }
 
     func removeAll() {
-        manifests.forEach { $0.delete() }
+        libraryGeneration = UUID()
+        for request in manifests {
+            invalidate(request)
+            request.delete()
+        }
         manifests.removeAll()
         #if os(iOS)
             SharedIPAs.shared.refresh()
         #endif
-        registeredCallbacks.removeAll()
         refreshRunningTaskCount()
     }
 }
