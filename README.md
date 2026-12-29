@@ -114,6 +114,14 @@ Select **OTA** or **iDevice** in **Tools → Installation Settings** or on a dow
 
 iOS verifies signatures, licenses and compatibility. Back up important data before updating. You can also use **Open in App Store** for eligible updates or share the original IPA to a Mac for Apple Configurator.
 
+### App Store updates after installation
+
+For an IPA downloaded in Asspp, **Install via iDevice** supplies the original download’s purchase information to the device installation service. The approach follows [iPadn’s installation and record checks](https://github.com/mengangs/ipadn/tree/4df8790ab3a3f4217b14637580f59dc459c349b3/iPadn-iOS). Asspp builds an in-memory `iTunesMetadata` installation option from the matching private download, including its numeric Store item and account IDs, storefront and `com.apple.iTunesStore.downloadInfo`. This leaves the saved IPA and its copy in Files unchanged. Imported files use their own embedded information. Asspp never assigns the current account to an import.
+
+- **Check App Store Record** reads the installed version, build and purchase record for this app only. **Purchase Record Found** indicates that iOS returned a matching Store item and download record. iOS may omit this metadata, in which case Asspp cannot verify recognition.
+- For an existing OTA installation, open the same downloaded IPA, check its record and choose **Restore App Store Record** if offered. Confirm the in-place reinstall after backing up important data. The version and build must match exactly. A conflicting Store item or account stops the operation. Use **Install or Update** with a newer IPA instead if the installed version is older.
+- Enable **App Updates** in the device’s App Store settings. Apple decides which updates are eligible and when to install them. An app purchased in a different country or with another Media & Purchases account may still require that account. OTA installation links cannot supply this iDevice option.
+
 ## Files on iOS
 
 Open Asspp immediately after upgrading so it can move the old library and download history out of Documents. Until that first launch, avoid sharing the old Asspp folder. In **Files → On My iPhone/iPad → Asspp**, open **Downloads**, **Imports** or **Processed**. Copies use bundle IDs and versions. IPAs may include account information. Only share files with trusted recipients.

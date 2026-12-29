@@ -10,6 +10,7 @@ swiftc Asspp/Backend/AppStore/StoreProtocol.swift \
     Asspp/Backend/Installer/LocalCertificate.swift \
     Asspp/Backend/Installer/OfflineInstallationIdentity.swift \
     Asspp/Backend/Downloader/DownloadVersion.swift \
+    Asspp/Backend/Installer/StorePurchase.swift \
     Asspp/Backend/Installer/IPAUpdate.swift \
     Asspp/Backend/Installer/PairingFile.swift \
     Resources/Tests/PairingFileChecks.swift \

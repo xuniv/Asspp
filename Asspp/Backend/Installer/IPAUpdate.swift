@@ -3,8 +3,15 @@ import Foundation
 enum IPAUpdateError: LocalizedError {
     case invalidPairing, pairingStorage, installationChanged, vpnUnavailable, connection, lookup, notInstalled, notNewer, staging, rejected, unconfirmed
 
+    case purchaseMismatch, recordConflict, differentBuild, alreadyLinked, pending
+
     var errorDescription: String? {
         switch self {
+        case .purchaseMismatch: String(localized: "The purchase information does not match this IPA. Download it again with the original account.")
+        case .recordConflict: String(localized: "The installed App Store record belongs to a different item, build or account. Check the original download.")
+        case .differentBuild: String(localized: "Restoring the purchase record requires the exact installed version and build. Use Install or Update for a newer IPA.")
+        case .alreadyLinked: String(localized: "This app already has an App Store purchase record.")
+        case .pending: String(localized: "This app is offloaded or another installation is in progress. Finish installing it before trying again.")
         case .invalidPairing: String(localized: "Choose a valid remote pairing file for this device.")
         case .pairingStorage: String(localized: "Could not save or remove the pairing file. Unlock this device and check available storage.")
         case .installationChanged: String(localized: "The installed app changed during transfer. Check its version and try again.")
@@ -26,7 +33,7 @@ protocol IPAUpdateDevice: AnyObject {
     func open(_ path: String) throws
     func write(_ data: Data) throws
     func close() throws
-    func submit(_ action: IPAUpdate.Action, path: String, bundleID: String) throws
+    func submit(_ action: IPAUpdate.Action, path: String, bundleID: String, storeMetadata: Data?) throws
     func removeStagingFile(_ path: String)
 }
 
@@ -34,6 +41,11 @@ enum IPAUpdate {
     struct Version: Sendable, Equatable {
         let version: String?
         let build: String
+        var record: StorePurchase.Record?
+
+        func matches(_ other: Version) -> Bool {
+            build == other.build && version == other.version
+        }
 
         func isNewer(than installed: Version) -> Bool {
             if let version, let previous = installed.version {
@@ -44,7 +56,23 @@ enum IPAUpdate {
         }
     }
 
-    enum Intent: Sendable { case updateOnly, installOrUpdate }
+    struct Report: Sendable {
+        let version: String?
+        let build: String
+        let status: StorePurchase.Status
+        let canRestore: Bool
+
+        init(_ installed: Version, target: Version, purchase: StorePurchase?) {
+            version = installed.version
+            build = installed.build
+            let same = target.matches(installed)
+            let result = installed.record?.status(for: purchase, sameBuild: same) ?? .unknown
+            status = result
+            canRestore = same && purchase != nil && result != .present && result != .mismatch
+        }
+    }
+
+    enum Intent: Sendable { case updateOnly, installOrUpdate, checkRecord, restoreRecord }
     enum Action: Sendable { case install, upgrade }
 
     enum Stage: Sendable, Equatable {
@@ -62,17 +90,36 @@ enum IPAUpdate {
 
     static let chunkSize = 1024 * 1024
 
+    // An explicit restore is the only operation that can submit the same build.
+    private static func checkUpgrade(_ current: Version, target: Version, intent: Intent, purchase: StorePurchase?) throws {
+        let report = Report(current, target: target, purchase: purchase)
+        if purchase != nil, report.status == .mismatch { throw IPAUpdateError.recordConflict }
+        if intent == .restoreRecord {
+            guard purchase != nil else { throw IPAUpdateError.purchaseMismatch }
+            guard target.matches(current) else { throw IPAUpdateError.differentBuild }
+            guard report.canRestore else { throw IPAUpdateError.alreadyLinked }
+        } else {
+            guard target.isNewer(than: current) else { throw IPAUpdateError.notNewer }
+        }
+    }
+
     // Use the same connection for the upload and installation. Read a fresh
     // installation record afterwards, even when the service reports success.
+    @discardableResult
     static func run(file: URL, metadata: InstallationProtocol.ImportedMetadata, device: IPAUpdateDevice,
-                    intent: Intent = .updateOnly, progress: (Stage) -> Void) throws {
+                    intent: Intent = .updateOnly, source: StorePurchase.Source? = nil,
+                    progress: (Stage) -> Void) throws -> Report {
         let target = Version(version: metadata.version, build: metadata.build)
         let bundleID = metadata.bundleID
         progress(.checking)
         try Task.checkCancellation()
+        let purchase = try StorePurchase.prepare(source, for: metadata)
         let action: Action
         if let current = try device.installed(bundleID) {
-            guard target.isNewer(than: current) else { throw IPAUpdateError.notNewer }
+            if intent == .checkRecord {
+                return Report(current, target: target, purchase: purchase)
+            }
+            try checkUpgrade(current, target: target, intent: intent, purchase: purchase)
             action = .upgrade
         } else {
             guard intent == .installOrUpdate else { throw IPAUpdateError.notInstalled }
@@ -98,15 +145,16 @@ enum IPAUpdate {
             guard latest == nil else { throw IPAUpdateError.installationChanged }
         case .upgrade:
             guard let latest else { throw IPAUpdateError.notInstalled }
-            guard target.isNewer(than: latest) else { throw IPAUpdateError.notNewer }
+            try checkUpgrade(latest, target: target, intent: intent, purchase: purchase)
         }
         try Task.checkCancellation()
         progress(action == .install ? .installing : .upgrading)
-        try device.submit(action, path: path, bundleID: bundleID)
+        try device.submit(action, path: path, bundleID: bundleID, storeMetadata: purchase?.data)
         progress(.verifying)
         guard let result = try? device.installed(bundleID), result.build == target.build,
               target.version == nil || result.version == target.version else { throw IPAUpdateError.unconfirmed }
         progress(.completed)
+        return Report(result, target: target, purchase: purchase)
     }
 
     private static func transfer(_ file: URL, to device: IPAUpdateDevice, progress: (Stage) -> Void) throws {

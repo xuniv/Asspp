@@ -99,14 +99,48 @@
                 idevice_outer_slice_free(raw, UInt(count))
             }
             guard count == 1, let item = items.pointee else { throw IPAUpdateError.lookup }
-            func value(_ key: String) -> String? {
-                var length: UInt64 = 0
-                guard let field = plist_dict_get_item(item, key), let text = plist_get_string_ptr(field, &length),
-                      (1 ... 1024).contains(length) else { return nil }
-                return String(bytes: UnsafeRawBufferPointer(start: text, count: Int(length)), encoding: .utf8)
+            guard Self.text(item, "CFBundleIdentifier") == bundleID else { throw IPAUpdateError.lookup }
+            if let flag = plist_dict_get_item(item, "IsPlaceholder") {
+                var placeholder: UInt8 = 0
+                plist_get_bool_val(flag, &placeholder)
+                if placeholder != 0 { throw IPAUpdateError.pending }
             }
-            guard value("CFBundleIdentifier") == bundleID, let build = value("CFBundleVersion") else { throw IPAUpdateError.lookup }
-            return .init(version: value("CFBundleShortVersionString"), build: build)
+            guard let build = Self.text(item, "CFBundleVersion") else { throw IPAUpdateError.lookup }
+            return .init(version: Self.text(item, "CFBundleShortVersionString"), build: build,
+                         record: Self.storeRecord(item))
+        }
+
+        private static func text(_ item: plist_t, _ key: String) -> String? {
+            var length: UInt64 = 0
+            guard let field = plist_dict_get_item(item, key), let text = plist_get_string_ptr(field, &length),
+                  (1 ... 1024).contains(length) else { return nil }
+            return String(bytes: UnsafeRawBufferPointer(start: text, count: Int(length)), encoding: .utf8)
+        }
+
+        private static func identifier(_ item: plist_t, _ key: String) -> UInt64? {
+            guard let field = plist_dict_get_item(item, key) else { return nil }
+            var value: UInt64 = 0
+            plist_get_uint_val(field, &value)
+            return value > 0 ? value : StorePurchase.number(text(item, key))
+        }
+
+        // Both forms occur in installation_proxy replies. Borrow the nodes only
+        // while the targeted Lookup result is alive. Never log a raw record.
+        private static func storeRecord(_ item: plist_t) -> StorePurchase.Record? {
+            guard let field = plist_dict_get_item(item, "iTunesMetadata") else { return nil }
+            if plist_get_node_type(field) == PLIST_DICT {
+                let info = plist_dict_get_item(field, StorePurchase.infoKey)
+                let account = info.flatMap { plist_dict_get_item($0, "accountInfo") }
+                return .init(itemID: identifier(field, "itemId"),
+                             accountID: account.flatMap { identifier($0, "DSPersonID") } ?? identifier(field, "DSPersonID"),
+                             versionID: identifier(field, "softwareVersionExternalIdentifier"),
+                             hasDownloadInfo: info.map { plist_get_node_type($0) == PLIST_DICT } ?? false,
+                             manifestInstall: plist_dict_get_item(field, "enterpriseInstallURL") != nil)
+            }
+            var length: UInt64 = 0
+            guard let bytes = plist_get_data_ptr(field, &length),
+                  length > 0, length <= UInt64(StorePurchase.limit) else { return nil }
+            return StorePurchase.Record.read(Data(bytes: bytes, count: Int(length)))
         }
 
         func connectAFC() throws {
@@ -141,12 +175,19 @@
             try Self.check(afc_file_close(handle), .staging)
         }
 
-        func submit(_ action: IPAUpdate.Action, path: String, bundleID: String) throws {
+        func submit(_ action: IPAUpdate.Action, path: String, bundleID: String, storeMetadata: Data?) throws {
             let client = try proxy()
             defer { installation_proxy_client_free(client) }
             guard let options = plist_new_dict() else { throw IPAUpdateError.rejected }
             defer { plist_free(options) }
             plist_dict_set_item(options, "CFBundleIdentifier", plist_new_string(bundleID))
+            if let storeMetadata {
+                let value = storeMetadata.withUnsafeBytes { bytes in
+                    plist_new_data(bytes.bindMemory(to: CChar.self).baseAddress, UInt64(bytes.count))
+                }
+                guard let value else { throw IPAUpdateError.rejected }
+                plist_dict_set_item(options, "iTunesMetadata", value)
+            }
             switch action {
             case .install: try Self.check(installation_proxy_install(client, path, options), .rejected)
             case .upgrade: try Self.check(installation_proxy_upgrade(client, path, options), .rejected)
