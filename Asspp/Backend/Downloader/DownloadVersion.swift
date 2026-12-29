@@ -22,9 +22,12 @@ struct DownloadTarget: Hashable {
     }
 
     static func fileSize(at url: URL) -> Int64? {
-        guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
-              values.isRegularFile == true, let size = values.fileSize, size > 0 else { return nil }
-        return Int64(size)
+        // URL resource values can stay cached after replacing a file at the
+        // same path on Apple platforms, even if the earlier size was zero.
+        guard url.isFileURL, let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
+              attributes[.type] as? FileAttributeType == .typeRegular,
+              let size = (attributes[.size] as? NSNumber)?.int64Value, size > 0 else { return nil }
+        return size
     }
 }
 

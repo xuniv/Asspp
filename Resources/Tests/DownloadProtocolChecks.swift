@@ -42,6 +42,11 @@ struct DownloadProtocolChecks {
         precondition(DownloadTarget.fileSize(at: file) == nil)
         try Data([1, 2, 3]).write(to: file)
         precondition(DownloadTarget.fileSize(at: file) == 3)
+        try Data([1, 2]).write(to: file, options: .atomic)
+        precondition(DownloadTarget.fileSize(at: file) == 2)
+        let alias = folder.appendingPathComponent("alias.ipa")
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: file)
+        precondition(DownloadTarget.fileSize(at: alias) == nil)
         try FileManager.default.removeItem(at: file)
         precondition(DownloadTarget.fileSize(at: file) == nil)
 
