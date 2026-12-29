@@ -14,6 +14,10 @@ on:
         description: Publish these same verified artifacts after all checks pass
         default: false
         type: boolean
+      use_macos_26:
+        description: Use the standard macOS 26 arm64 runner if Xcode 27 capacity is unavailable
+        default: false
+        type: boolean
       runtime_only:
         description: Recheck an existing release; only verification files may differ
         default: false
@@ -77,7 +81,7 @@ jobs:
           PY
   build:
     needs: preflight
-    runs-on: xcode-27
+    runs-on: ${{ inputs.use_macos_26 && 'macos-26' || 'xcode-27' }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -97,7 +101,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: build/DerivedDataApp/SourcePackages
-          key: asspp-spm-xcode27-${{ hashFiles('**/Package.resolved') }}
+          key: asspp-spm-${{ inputs.use_macos_26 && 'xcode26' || 'xcode27' }}-${{ hashFiles('**/Package.resolved') }}
       - name: Select stable Xcode
         run: bash Resources/Scripts/select.xcode.sh
       - name: Identify the native build toolchain

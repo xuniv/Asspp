@@ -61,7 +61,9 @@ if listed.returncode:
     raise SystemExit('simulator-list-failed')
 inventory=json.loads(listed.stdout)
 types={item["identifier"] for item in inventory["devicetypes"]}
-for device in ["com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro-Max","com.apple.CoreSimulator.SimDeviceType.iPhone-16"]:
+for device in ["com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro-Max",
+               "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max",
+               "com.apple.CoreSimulator.SimDeviceType.iPhone-16"]:
     choices=[r for r in inventory["runtimes"] if r.get("isAvailable")
              and r["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.iOS-")
              and device in types
