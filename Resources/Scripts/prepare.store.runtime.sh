@@ -16,7 +16,15 @@ fi
 for tool in go cmake xcrun python3 git; do command -v "$tool" >/dev/null; done
 case "$(uname -m)" in
   arm64) simulator=ios-simulator-arm64 ;;
-  x86_64) simulator=ios-simulator-amd64 ;;
+  x86_64)
+    simulator=ios-simulator-amd64
+    # Isolate both build-system adjustments from any local source checkout.
+    mkdir -p "$work/intel"
+    cp -R "$source_root/runtime" "$work/intel/runtime"
+    source_root="$work/intel"
+    git -C "$source_root" apply "$repo_root/Resources/Scripts/ios-simulator-amd64.patch"
+    cat "$repo_root/Resources/Scripts/qemu-ios-cross.patch" >> "$source_root/runtime/native/patches/unicorn-tci-native.patch"
+    ;;
   *) echo "Unsupported iOS simulator architecture" >&2; exit 1 ;;
 esac
 mkdir -p "$repo_root/NativeRuntime" "$repo_root/StoreRuntime.bundle"
@@ -29,19 +37,17 @@ git -C "$work/unfairplay" checkout -q --detach FETCH_HEAD
 export UNFAIRPLAY_SOURCE="$work/unfairplay"
 export ASSPP_UNFAIRPLAY_FIXTURES=1
 for target in ${ASSPP_NATIVE_TARGETS:-ios-arm64 $simulator macos-arm64 macos-amd64}; do
-  build_root="$source_root"
-  if [[ "$target" == ios-simulator-amd64 ]]; then
-    # Add the Intel simulator target only to a disposable copy of the pinned
-    # build adapter. The device archive always uses the original source.
-    build_root="$work/intel-simulator"
-    mkdir -p "$build_root"
-    cp -R "$source_root/runtime" "$build_root/runtime"
-    git -C "$build_root" apply "$repo_root/Resources/Scripts/ios-simulator-amd64.patch"
-  fi
+  echo "Building native target $target"
   export IPATOOL_SOURCE="$work/ipatool"
   export ASSPP_NATIVE_WORK="$work/build-$target"
   if [[ "$target" == ios-arm64 ]]; then export ASSPP_NATIVE_SKIP_ASSETS=0; else export ASSPP_NATIVE_SKIP_ASSETS=1; fi
-  bash "$build_root/runtime/native/build.sh" "$work/output-$target" "$target"
+  if ! bash "$source_root/runtime/native/build.sh" "$work/output-$target" "$target"; then
+    log="$ASSPP_NATIVE_WORK/unicorn-build/config.log"
+    if [[ -f "$log" ]]; then
+      grep -E '^(ld: |clang: error: )' "$log" | tail -n 5 | sed -E 's|/Users/[^/]+/|/Users/.../|g' || true
+    fi
+    exit 1
+  fi
 done
 framework="$repo_root/NativeRuntime/AssppStoreRuntime.xcframework"
 if [[ -d "$framework" ]]; then rm -rf "$framework"; fi

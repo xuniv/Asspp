@@ -186,7 +186,7 @@ jobs:
           path: |
             NativeRuntime
             StoreRuntime.bundle
-          key: native-ios-libraries-v2-${{ runner.arch }}-${{ steps.native-toolchain.outputs.digest }}-${{ hashFiles('Resources/Scripts/prepare.store.runtime.sh', 'Resources/Scripts/ios-simulator-amd64.patch') }}
+          key: native-ios-libraries-v2-${{ runner.arch }}-${{ steps.native-toolchain.outputs.digest }}-${{ hashFiles('Resources/Scripts/prepare.store.runtime.sh', 'Resources/Scripts/ios-simulator-amd64.patch', 'Resources/Scripts/qemu-ios-cross.patch') }}
       - name: Build only device and simulator native libraries
         if: steps.native-cache.outputs.cache-hit != 'true'
         env:

@@ -1,0 +1,14 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -375,5 +375,10 @@
+     #     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}"
+     # )
++    # Darwin's sysctl reports the Intel build host even for an arm64 iOS target.
++    if(CMAKE_SYSTEM_NAME STREQUAL "iOS" AND CMAKE_OSX_ARCHITECTURES STREQUAL "arm64")
++        set(UC_IOS_CPU --cpu=aarch64)
++    endif()
+     execute_process(COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/qemu/configure
++        ${UC_IOS_CPU}
+         --cc=${CMAKE_C_COMPILER}
+         ${EXTRA_CFLAGS}
